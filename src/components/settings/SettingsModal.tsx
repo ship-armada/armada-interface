@@ -1,5 +1,5 @@
 // ABOUTME: SettingsModal — the Settings overlay (opened from the topbar gear). Renders over the dashboard like the tx flows: logo + centered "Settings" title + close chrome on the amber-blur FlowModalOverlay backdrop.
-// ABOUTME: Content: Private wallet / Notes (only when a token needs merging) / Preferences / History / Advanced; auxiliary dialogs open via local state, not openModalAtom.
+// ABOUTME: Content: Private wallet (incl. Restore from backup) / Notes (only when a token needs merging) / Preferences / History / Advanced; auxiliary dialogs open via local state.
 
 import { useEffect, useState, type ChangeEvent } from 'react'
 import { useAtom, useAtomValue, useSetAtom } from 'jotai'
@@ -16,7 +16,7 @@ import { useShieldedWallet } from '@/hooks/useShieldedWallet'
 import { useNoteCounts } from '@/hooks/useNoteCounts'
 import { useMergeNotes } from '@/hooks/useMergeNotes'
 import { MERGE_SUGGEST_NOTE_COUNT, mergeTokenSymbol, type MergeToken } from '@/lib/shielded/merge-intent'
-import { lockReasonAtom, openModalAtom } from '@/state/ui'
+import { lockReasonAtom, openModalAtom, restoreEntryAtom } from '@/state/ui'
 import { preferencesAtom, type AutoLockMinutes } from '@/state/preferences'
 import { txNoticeStyleAtom, type TxNoticeStyle } from '@/state/txNotices'
 import {
@@ -46,6 +46,7 @@ export function SettingsModal() {
   const { state, lock } = useShieldedWallet()
   const [prefs, setPrefs] = useAtom(preferencesAtom)
   const setLockReason = useSetAtom(lockReasonAtom)
+  const setRestoreEntry = useSetAtom(restoreEntryAtom)
   const [txNoticeStyle, setTxNoticeStyle] = useAtom(txNoticeStyleAtom)
   const [exportOpen, setExportOpen] = useState(false)
   const [resetOpen, setResetOpen] = useState(false)
@@ -114,7 +115,7 @@ export function SettingsModal() {
                     showIcon={false}
                     label="Lock"
                     onClick={() => {
-                      // The sign-in card then reads "You locked Armada."
+                      // Record why it locked (state/ui::lockReasonAtom) before locking.
                       setLockReason('manual')
                       lock()
                     }}
@@ -132,6 +133,24 @@ export function SettingsModal() {
                     label="Export"
                     onClick={() => setExportOpen(true)}
                     disabled={!walletUnlocked}
+                  />
+                </div>
+              </li>
+              <li className={styles.row}>
+                <div className={styles.rowLabel}>Restore from backup</div>
+                <div className={styles.rowAction}>
+                  {/* Opens the restore modal (backup file or recovery secret) in Settings' place. Only while locked or
+                      with no wallet: restoring while signed in would swap the active wallet out from under the user. */}
+                  <Button
+                    variant="secondary"
+                    size="sm"
+                    showIcon={false}
+                    label="Restore…"
+                    onClick={() => {
+                      setRestoreEntry({ view: 'restore' })
+                      setOpenModal('restore')
+                    }}
+                    disabled={walletUnlocked}
                   />
                 </div>
               </li>

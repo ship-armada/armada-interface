@@ -1,11 +1,11 @@
 // ABOUTME: Tests for the Settings overlay — the Notes card's "Merge" offers (hidden when nothing needs merging), Lock / Export /
-// ABOUTME: Reset gated on wallet state, and the auto-lock and "Show transaction updates" preferences writing their atoms.
+// ABOUTME: Restore / Reset gated on wallet state, and the auto-lock and "Show transaction updates" preferences writing their atoms.
 
 import { describe, it, expect, beforeEach, vi } from 'vitest'
 import { render, screen, fireEvent } from '@testing-library/react'
 import { Provider, createStore } from 'jotai'
 import { SettingsModal } from './SettingsModal'
-import { mergeIntentAtom, openModalAtom } from '@/state/ui'
+import { mergeIntentAtom, openModalAtom, restoreEntryAtom } from '@/state/ui'
 import { activeShieldedWalletIdAtom, shieldedWalletsAtom } from '@/state/wallet'
 import { preferencesAtom, DEFAULT_PREFERENCES } from '@/state/preferences'
 import { txNoticeStyleAtom } from '@/state/txNotices'
@@ -59,16 +59,21 @@ describe('<SettingsModal>', () => {
     expect(screen.queryByRole('heading', { name: 'Notes' })).toBeNull()
   })
 
-  it("enables Lock and Export when the wallet is unlocked", () => {
+  it('enables Lock and Export when the wallet is unlocked, and not Restore (it would replace the signed-in wallet)', () => {
     renderSettings({ walletUnlocked: true })
     expect(screen.getByRole('button', { name: 'Lock' })).not.toBeDisabled()
     expect(screen.getByRole('button', { name: 'Export' })).not.toBeDisabled()
+    expect(screen.getByRole('button', { name: 'Restore…' })).toBeDisabled()
   })
 
-  it('disables Lock and Export when the wallet is locked', () => {
-    renderSettings({ walletUnlocked: false })
+  it('disables Lock and Export when the wallet is locked; Restore opens the restore form in place of Settings', () => {
+    const store = renderSettings({ walletUnlocked: false })
     expect(screen.getByRole('button', { name: 'Lock' })).toBeDisabled()
     expect(screen.getByRole('button', { name: 'Export' })).toBeDisabled()
+    store.set(restoreEntryAtom, { view: 'signer-error', reason: 'first-sign-mismatch' })
+    fireEvent.click(screen.getByRole('button', { name: 'Restore…' }))
+    expect(store.get(openModalAtom)).toBe('restore')
+    expect(store.get(restoreEntryAtom)).toEqual({ view: 'restore' })
   })
 
   it('disables Reset when no wallet exists', () => {

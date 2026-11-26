@@ -1,5 +1,5 @@
 // ABOUTME: RestoreModal — restore from a backup file or recovery secret over the dashboard (openModalAtom 'restore'), opened
-// ABOUTME: by the sign-in card's link, or on the compatibility screen when a wallet can't use sign-in; closes onto any queued flow.
+// ABOUTME: from Settings' Restore row, or on the compatibility screen when a wallet can't use sign-in; closes onto any queued flow.
 
 import { useAtom, useAtomValue, useSetAtom, useStore } from 'jotai'
 import { FlowShell } from '@/components/flow/FlowShell'
@@ -15,7 +15,7 @@ export function RestoreModal() {
   const setLockReason = useSetAtom(lockReasonAtom)
   const store = useStore()
   const isOpen = openModal === 'restore'
-  // Back to the sign-in card; the next open starts on the restore form.
+  // Back to the dashboard; the next open starts on the restore form.
   const { exiting, requestClose } = useFlowExit(() => {
     setEntry({ view: 'restore' })
     setOpenModal(null)

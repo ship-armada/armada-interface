@@ -2,13 +2,13 @@
 
 Restoring a wallet, and the compatibility screen for a wallet that can't use sign-in — in the `RestoreModal` over the always-rendered app. Sign-in itself — a single state-agnostic **Sign In** for first visit and returning users alike — is inline on the dashboard's `dashboard/SignInCard` (`hooks/useSignIn`). Never reachable as a route; there is no full-page sign-in.
 
-Path C: deterministic sign-in is the primary path (same `signIn()` for new + returning); backup-file + paste-secret are secondary recovery, tucked behind a "Restore wallet from backup instead" link. See `specs/TX_SIGNING.md` + `specs/TX_SIGNING_V2_AMENDMENT.md`.
+Path C: deterministic sign-in is the primary path (same `signIn()` for new + returning); backup-file + paste-secret are secondary recovery, under Settings → Private wallet → "Restore from backup" (and offered automatically when a wallet fails the determinism check). See `specs/TX_SIGNING.md` + `specs/TX_SIGNING_V2_AMENDMENT.md`.
 
 ## Contents
 
 | Component | Purpose |
 |---|---|
-| `RestoreModal` | Opened over the dashboard as `openModalAtom = 'restore'` (FlowShell chrome, titled "Restore wallet") — by the sign-in card's "Restore wallet from backup instead" link (the restore form), or by `useSignIn` when the wallet fails the determinism check (the compatibility screen; `state/ui::restoreEntryAtom` says which). A restore clears the lock reason and closes onto the flow queued in `signInResumeAtom` (if any), unless the user closed the modal first. Closing it goes back to the sign-in card. |
+| `RestoreModal` | Opened over the dashboard as `openModalAtom = 'restore'` (FlowShell chrome, titled "Restore wallet") — by Settings' "Restore from backup" row (the restore form; enabled only while locked or with no wallet), or by `useSignIn` when the wallet fails the determinism check (the compatibility screen; `state/ui::restoreEntryAtom` says which). A restore clears the lock reason and closes onto the flow queued in `signInResumeAtom` (if any), unless the user closed the modal first. Closing it goes back to the dashboard. |
 | `RestoreFlow` | Views: `restore` (backup file [default] ⇄ paste secret, toggled by a text link; "Back to sign in" closes) and `signer-error` (renders `NonDeterministicSignerScreen`; "Use a backup file or recovery secret" → the restore view with a banner, "Try a different wallet" → disconnect + close). Once a restored wallet's first sync lands, a "Your balance is up to date" toast confirms it (`hooks/useRestoreSyncedToast`). |
 | `NonDeterministicSignerScreen` | Error view rendered by `RestoreFlow` (inside the restore modal) when the determinism check fails on sign-in. Headline + body + supported/unsupported wallet compatibility lists + two CTAs (use backup/paste recovery → restore view; try a different wallet → disconnect + back to the sign-in card). |
 

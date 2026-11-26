@@ -7,6 +7,7 @@ Auxiliary dialogs for the Settings modal (`SettingsModal`) — destructive actio
 | Component | Purpose |
 |---|---|
 | `RecoverySecretExportDialog` | Tabs over two modes — encrypted backup file (passphrase + browser download) and raw hex (opt-in reveal). Clears state on close so revealed material never outlives the dialog. |
+| Restore from backup (row) | Not a dialog: while locked or with no wallet, opens the onboarding `RestoreModal` (`openModalAtom = 'restore'`, restore form) in Settings' place. Disabled while signed in — a restore would replace the active wallet. |
 | `ResetWalletDialog` | Destructive — requires typing "reset" before the Reset CTA enables. Calls `useShieldedWallet().reset()`. |
 | `ClearHistoryDialog` | Wipes the local `txHistory` IDB store, the `requestLinks` store (created payment links — local-only, so this part is permanent) and the per-wallet checkpoint, then bumps `historyRecoveryTriggerAtom` (`silent: false` — a user-initiated rebuild reads `scanning`, and a failure shows the Retry banner) so the recovery hook rebuilds from chain. Single-confirm (no typed phrase) because tx history is reversible via re-scan. |
 
