@@ -6,11 +6,12 @@ import { renderHook, act } from '@testing-library/react'
 import { Provider, createStore } from 'jotai'
 import { useOpenActionModal } from './useOpenActionModal'
 import { openModalAtom, signInResumeAtom } from '@/state/ui'
-import { activeShieldedWalletIdAtom, shieldedWalletsAtom } from '@/state/wallet'
+import { activeShieldedWalletIdAtom, evmAddressAtom, shieldedWalletsAtom } from '@/state/wallet'
 import type { ShieldedWalletState } from '@/lib/shielded/wallet'
 
 const openConnectModal = vi.fn()
 const startSignIn = vi.fn()
+const WALLET = '0x00000000000000000000000000000000000000a1'
 
 vi.mock('@/hooks/useSignIn', () => ({ useSignIn: () => ({ start: startSignIn, submitting: false, error: null }) }))
 
@@ -26,6 +27,8 @@ vi.mock('@rainbow-me/rainbowkit', () => ({
 
 function setup(status: 'locked' | 'unlocked' | 'missing') {
   const store = createStore()
+  // useWallet mirrors the connected address into evmAddressAtom; signIn() reads it from there.
+  if (isConnected) store.set(evmAddressAtom, WALLET)
   if (status !== 'missing') {
     store.set(shieldedWalletsAtom, { w1: { id: 'w1', status } as ShieldedWalletState })
     store.set(activeShieldedWalletIdAtom, 'w1')
@@ -82,8 +85,13 @@ describe('useOpenActionModal', () => {
     expect(openConnectModal).toHaveBeenCalled()
     expect(startSignIn).not.toHaveBeenCalled()
 
+    // wagmi reports the connection a render before useWallet (an App-level effect, run after its children's)
+    // mirrors the address into evmAddressAtom, which signIn() needs — signing then would fail at once.
     isConnected = true
     rerender()
+    expect(startSignIn).not.toHaveBeenCalled()
+
+    act(() => store.set(evmAddressAtom, WALLET))
 
     expect(startSignIn).toHaveBeenCalledTimes(1)
     expect(store.get(signInResumeAtom)).toBe('yield-withdraw')
@@ -96,15 +104,17 @@ describe('useOpenActionModal', () => {
 
     isConnected = true
     rerender()
+    act(() => store.set(evmAddressAtom, WALLET))
 
     expect(store.get(openModalAtom)).toBe('shield')
     expect(startSignIn).not.toHaveBeenCalled()
   })
 
   it('a wallet that connects without a tap (a page-load reconnect) never asks for a signature by itself', () => {
-    const { rerender } = setup('locked')
+    const { store, rerender } = setup('locked')
     isConnected = true
     rerender()
+    act(() => store.set(evmAddressAtom, WALLET))
     expect(startSignIn).not.toHaveBeenCalled()
   })
 })

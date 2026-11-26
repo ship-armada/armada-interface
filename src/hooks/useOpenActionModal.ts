@@ -6,7 +6,7 @@ import { useAtom, useAtomValue, useSetAtom } from 'jotai'
 import { useAccount } from 'wagmi'
 import { useConnectModal } from '@rainbow-me/rainbowkit'
 import { openModalAtom, signInAwaitingConnectAtom, signInResumeAtom, type ActionModalKind } from '@/state/ui'
-import { shieldedWalletAtom } from '@/state/wallet'
+import { evmAddressAtom, shieldedWalletAtom } from '@/state/wallet'
 import { useSignIn } from '@/hooks/useSignIn'
 
 /**
@@ -19,14 +19,17 @@ export function useOpenActionModal() {
   const { isConnected } = useAccount()
   const { openConnectModal } = useConnectModal()
   const unlocked = useAtomValue(shieldedWalletAtom).status === 'unlocked'
+  const evmAddress = useAtomValue(evmAddressAtom)
   const setOpenModal = useSetAtom(openModalAtom)
   const [resume, setResume] = useAtom(signInResumeAtom)
   const [awaitingConnect, setAwaitingConnect] = useAtom(signInAwaitingConnectAtom)
   const { start: startSignIn } = useSignIn()
 
   // Connected after a tap with no wallet: open the queued flow if already signed in (a restored wallet), else sign in.
+  // Waits for `evmAddressAtom` too: wagmi reports the connection a render before useWallet (an App-level effect, run
+  // after this one) mirrors the address there, and signIn() reads it from the atom — so it would fail without a prompt.
   useEffect(() => {
-    if (!isConnected || !awaitingConnect) return
+    if (!isConnected || !evmAddress || !awaitingConnect) return
     setAwaitingConnect(false)
     if (unlocked) {
       if (resume) setOpenModal(resume)
@@ -34,7 +37,7 @@ export function useOpenActionModal() {
       return
     }
     void startSignIn()
-  }, [isConnected, awaitingConnect, unlocked, resume, setAwaitingConnect, setOpenModal, setResume, startSignIn])
+  }, [isConnected, evmAddress, awaitingConnect, unlocked, resume, setAwaitingConnect, setOpenModal, setResume, startSignIn])
 
   return useCallback(
     (kind?: ActionModalKind) => {
