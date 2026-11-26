@@ -288,8 +288,8 @@ describe('<SendModal>', () => {
     expect(store.get(repeatIntentAtom)).toBeNull()
     // Back on the recipient step: the same address, on the same chain.
     fireEvent.click(screen.getByRole('button', { name: /Back/ }))
-    // (Shown shortened while the field isn't focused.)
-    expect((screen.getByLabelText('Recipient address') as HTMLInputElement).value).toMatch(/^0x1234.*5678$/)
+    // (Shown as its public identity, the full address in the button's name.)
+    expect(screen.getByRole('button', { name: `Public address, ${VALID_EVM}. Edit address` })).toBeInTheDocument()
     expect(screen.getByLabelText('Destination chain')).toHaveTextContent(client.name)
   })
 
@@ -424,8 +424,8 @@ describe('<SendModal>', () => {
     completeRecipientStep(VALID_0ZK)
     // On the amount step now — go Back.
     fireEvent.click(screen.getByRole('button', { name: /Back/ }))
-    // Recipient input retains the address (shown middle-truncated when blurred; full value in `title`).
-    expect(screen.getByLabelText('Recipient address')).toHaveAttribute('title', VALID_0ZK)
+    // The recipient step keeps the address, shown as its shielded identity (full address in the button's name).
+    expect(screen.getByRole('button', { name: `Shielded address, ${VALID_0ZK}. Edit address` })).toBeInTheDocument()
   })
 
   // The former `withdraw` variant (unshield to your own wallet) moved to the Shield/Unshield tabbed
