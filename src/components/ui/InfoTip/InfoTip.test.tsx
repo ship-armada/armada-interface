@@ -6,11 +6,11 @@ import { render, screen, fireEvent } from '@testing-library/react'
 import { InfoTip } from './InfoTip'
 
 describe('<InfoTip>', () => {
-  it('shows its explanation on hover, under the trigger named by its label', () => {
+  it('shows its explanation on hover, under the trigger named by its label', async () => {
     render(<InfoTip text="What this figure means." label="About this figure" />)
     const trigger = screen.getByRole('button', { name: 'About this figure' })
     expect(screen.queryByRole('tooltip')).toBeNull()
     fireEvent.mouseEnter(trigger.parentElement as HTMLElement)
-    expect(screen.getByRole('tooltip')).toHaveTextContent('What this figure means.')
+    expect(await screen.findByRole('tooltip')).toHaveTextContent('What this figure means.')
   })
 })

@@ -143,14 +143,14 @@ describe('<SendReviewStep>', () => {
     expect(screen.getByRole('button', { name: /Confirm send/ })).toBeDisabled()
   })
 
-  it('explains each fee: the relayer\'s, and a cross-chain send\'s CCTP fee (5A)', () => {
+  it('explains each fee: the relayer\'s, and a cross-chain send\'s CCTP fee (5A)', async () => {
     renderReview({ recipient: VALID_EVM, networkName: 'Anvil Client A', fee: 1_000_000n, cctpFee: { amount: 300_000n, estimated: true } })
     expect(screen.getAllByRole('button', { name: 'What is this fee?' })).toHaveLength(2)
     fireEvent.mouseEnter(screen.getAllByRole('button', { name: 'What is this fee?' })[0]!.parentElement as HTMLElement)
-    expect(screen.getByRole('tooltip')).toHaveTextContent('network gas included')
+    expect(await screen.findByRole('tooltip')).toHaveTextContent('network gas included')
     fireEvent.mouseLeave(screen.getAllByRole('button', { name: 'What is this fee?' })[0]!.parentElement as HTMLElement)
     fireEvent.mouseEnter(screen.getAllByRole('button', { name: 'What is this fee?' })[1]!.parentElement as HTMLElement)
-    expect(screen.getByRole('tooltip')).toHaveTextContent('taken from the amount sent')
+    expect(await screen.findByRole('tooltip')).toHaveTextContent('taken from the amount sent')
   })
 
   it('warns when fees are over 10% of the amount, counting a cross-chain CCTP fee (5D)', () => {
