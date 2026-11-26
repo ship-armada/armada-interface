@@ -123,20 +123,20 @@ describe('<EarnInputStep>', () => {
     expect(screen.getByText('Vault currently pays no yield')).toBeInTheDocument()
   })
 
-  it('disables Review when amount exceeds maxInput', () => {
+  it('disables Review when amount exceeds maxInput', async () => {
     setup({ max: 1_000_000n, amountStr: '5' })
     // The incomplete CTA keeps its DOM click (for the nudge) but is aria-disabled.
     expect(screen.getByRole('button', { name: /Review|Input amount/ })).toHaveAttribute(
       'aria-disabled',
       'true',
     )
-    expect(screen.getByRole('alert')).toHaveTextContent('You can add up to 1 USDC — the fee is added on top')
+    expect(await screen.findByRole('alert')).toHaveTextContent('You can add up to 1 USDC — the fee is added on top')
   })
 
-  it('shows the withdraw-specific over-max error when tab=withdraw', () => {
+  it('shows the withdraw-specific over-max error when tab=withdraw', async () => {
     setup({ tab: 'withdraw', max: 1_000_000n, amountStr: '5' })
     // A withdrawal's fee is taken from the proceeds, so the limit stands alone.
-    expect(screen.getByRole('alert')).toHaveTextContent(/^You can withdraw up to 1 USDC$/)
+    expect(await screen.findByRole('alert')).toHaveTextContent(/^You can withdraw up to 1 USDC$/)
   })
 
   it.each(['0.', '0.00'])('keeps Review disabled for a zero amount ("%s") (#112)', (amountStr) => {
@@ -156,7 +156,7 @@ describe('<EarnInputStep>', () => {
     expect(props.onTabChange).toHaveBeenCalledWith('withdraw')
   })
 
-  it('disables Review and surfaces the reason in the amount-field tooltip when continueBlockedReason is set', () => {
+  it('disables Review and surfaces the reason in the amount-field tooltip when continueBlockedReason is set', async () => {
     // WHY: the withdraw fee is skimmed from the redeemed proceeds, so the modal gates submit when the
     // withdrawal amount doesn't exceed its own fee (a redeem can't pay a fee larger than its proceeds).
     render(
@@ -180,7 +180,7 @@ describe('<EarnInputStep>', () => {
       'aria-disabled',
       'true',
     )
-    expect(screen.getByRole('alert')).toHaveTextContent(/smaller than the 0\.50 fee/)
+    expect(await screen.findByRole('alert')).toHaveTextContent(/smaller than the 0\.50 fee/)
   })
 
   it('tapping the disabled "Input amount" CTA nudges the field (focus) instead of continuing', () => {

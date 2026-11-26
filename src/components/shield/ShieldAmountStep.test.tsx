@@ -170,13 +170,13 @@ describe('ShieldAmountStepContent — over-max error names the limit', () => {
     )
   }
 
-  it('shield: the fee comes out of the amount, so the limit stands alone', () => {
+  it('shield: the fee comes out of the amount, so the limit stands alone', async () => {
     renderOverMax('shield')
-    expect(screen.getByRole('alert')).toHaveTextContent(/^You can shield up to 100 USDC$/)
+    expect(await screen.findByRole('alert')).toHaveTextContent(/^You can shield up to 100 USDC$/)
   })
 
-  it('unshield: the fee is drawn from the same balance, so the copy says so', () => {
+  it('unshield: the fee is drawn from the same balance, so the copy says so', async () => {
     renderOverMax('unshield')
-    expect(screen.getByRole('alert')).toHaveTextContent('You can unshield up to 100 USDC — the fee is added on top')
+    expect(await screen.findByRole('alert')).toHaveTextContent('You can unshield up to 100 USDC — the fee is added on top')
   })
 })
