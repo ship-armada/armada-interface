@@ -177,6 +177,7 @@ function renderModal(opts?: {
   evm?: string
   intent?: { recipient: string; amount?: string }
   repeat?: RepeatIntent
+  locked?: boolean
 }) {
   const store = createStore()
   if (opts?.open) store.set(openModalAtom, opts.open)
@@ -191,7 +192,7 @@ function renderModal(opts?: {
   // scoping invariant). Seed a placeholder so the Confirm flow doesn't trip the guard.
   store.set(activeShieldedWalletIdAtom, 'rg-test')
   store.set(shieldedWalletsAtom, {
-    'rg-test': { id: 'rg-test', status: 'unlocked', shieldedAddress: '0zk1test' },
+    'rg-test': { id: 'rg-test', status: opts?.locked ? 'locked' : 'unlocked', shieldedAddress: '0zk1test' },
   } as never)
   store.set(feeQuoteAtom, FAKE_QUOTE)
   // staleAtom treats a quote with no fetch timestamp as stale (350e084), which would send
@@ -293,15 +294,14 @@ describe('<SendModal>', () => {
     expect(screen.getByLabelText('Destination chain')).toHaveTextContent(client.name)
   })
 
-  it('lands on the amount step for an amount-less pay-via-link intent', () => {
-    renderModal({
-      open: 'payment',
-      shielded: 10_000_000n,
-      intent: { recipient: VALID_0ZK },
-    })
-    // No amount to review yet — the amount step is shown (recipient already seeded).
+  it.each([
+    ['an amount-less link (no amount to review yet)', { recipient: VALID_0ZK }, false, ''],
+    ['a link with an amount while locked (Review signs in first)', { recipient: VALID_0ZK, amount: '25' }, true, '25'],
+  ])('lands on the amount step for %s', (_name, intent, locked, amount) => {
+    renderModal({ open: 'payment', shielded: 10_000_000n, intent, locked })
+    // The recipient is already seeded, so the recipient step is skipped.
     expect(screen.queryByLabelText('Recipient address')).toBeNull()
-    expect(screen.getByLabelText('Send amount')).toBeInTheDocument()
+    expect(screen.getByLabelText('Send amount')).toHaveValue(amount)
   })
 
   it('Continue enables only once the recipient is a valid address', () => {

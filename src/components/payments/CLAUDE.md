@@ -30,7 +30,7 @@ step). The `FlowShell` Steps bar is a dedicated 4-segment indicator — `['Recip
 
 ## Prefilled entry
 
-- A pay-via-link `paymentIntentAtom` seeds the recipient (+ amount → straight to Review).
+- A pay-via-link `paymentIntentAtom` seeds the recipient (+ amount → straight to Review; while locked, the amount step, whose Review signs in first).
 - An Activity receipt's "Send again" (`repeatIntentAtom`, `flow: 'send'`) seeds the recipient, destination chain and
   amount and opens on the amount step (still editable; Back shows the recipient step filled in). Both are consumed on open.
 

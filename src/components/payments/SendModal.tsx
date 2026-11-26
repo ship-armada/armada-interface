@@ -119,7 +119,7 @@ export function SendModal() {
   // Review (recipient + amount are both known) rather than flashing the Recipient step. This runs
   // during render (React's "adjust state on an incoming change" pattern) so FlowShell's stepKey is
   // already 'review' on the first paint — no ModalStepSwitch transition. The atom + pending carrier
-  // are consumed in an effect below. Amount-less links land on the amount step instead.
+  // are consumed in an effect below. Amount-less links (and any link while locked) land on the amount step instead.
   const [wasOpen, setWasOpen] = useState(false)
   if (isOpen !== wasOpen) {
     setWasOpen(isOpen)
@@ -127,7 +127,8 @@ export function SendModal() {
       setRecipient(paymentIntent.recipient)
       if (paymentIntent.amount) {
         setAmountStr(paymentIntent.amount)
-        setStep('review')
+        // Locked (Send opened before sign-in): the amount step, whose Review signs in first and then continues.
+        setStep(shieldedWallet.status === 'unlocked' ? 'review' : 'input')
       } else {
         setStep('input')
       }
