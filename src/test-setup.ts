@@ -1,5 +1,5 @@
 // ABOUTME: Vitest setup — registers @testing-library/jest-dom matchers and the fake IndexedDB shim.
-// ABOUTME: Loaded automatically via vitest.config.ts → test.setupFiles. Also polyfills jsdom gaps (matchMedia, ResizeObserver).
+// ABOUTME: Loaded automatically via vitest.config.ts → test.setupFiles. Also polyfills jsdom gaps (matchMedia, ResizeObserver, scrollTo, canvas).
 
 import '@testing-library/jest-dom'
 import 'fake-indexeddb/auto'
@@ -29,4 +29,16 @@ if (typeof globalThis.ResizeObserver === 'undefined') {
     unobserve() {}
     disconnect() {}
   } as unknown as typeof ResizeObserver
+}
+
+// jsdom's window.scrollTo only logs "Not implemented"; useBodyScrollLock calls it to restore the page position when an
+// overlay closes. A no-op keeps test output clean.
+if (typeof window !== 'undefined') {
+  window.scrollTo = (() => {}) as typeof window.scrollTo
+}
+
+// jsdom has no canvas: getContext logs "Not implemented" and returns null. DepositAmountCard and SendRecipientStep measure
+// text with a 2D context and already fall back without one, so return null quietly.
+if (typeof HTMLCanvasElement !== 'undefined') {
+  HTMLCanvasElement.prototype.getContext = (() => null) as typeof HTMLCanvasElement.prototype.getContext
 }
