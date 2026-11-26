@@ -1,4 +1,5 @@
 // ABOUTME: Header wallet control — primary "Connect wallet" runs RainbowKit then the shielded sign-in; connected state is the WalletMenu pill.
+// ABOUTME: WalletButton while connecting, a secondary "Wrong network" Button on an unsupported chain, WalletMenu once connected.
 
 import { useAtom, useSetAtom } from 'jotai'
 import { AlertTriangle, Loader2 } from 'lucide-react'

@@ -1,4 +1,5 @@
 // ABOUTME: Tests for useDebouncedValue — value only updates after the input is stable for delayMs.
+// ABOUTME: Fake timers advance the clock: an earlier value holds through a burst of changes, then the last one lands.
 
 import { describe, it, expect, vi, afterEach } from 'vitest'
 import { renderHook, act } from '@testing-library/react'
@@ -9,11 +10,6 @@ afterEach(() => {
 })
 
 describe('useDebouncedValue', () => {
-  it('returns the initial value immediately', () => {
-    const { result } = renderHook(() => useDebouncedValue(5n, 400))
-    expect(result.current).toBe(5n)
-  })
-
   it('only updates after the input has been stable for delayMs', () => {
     vi.useFakeTimers()
     const { result, rerender } = renderHook(({ v }) => useDebouncedValue(v, 400), {

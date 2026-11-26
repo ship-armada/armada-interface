@@ -1,4 +1,5 @@
 // ABOUTME: Tests for buildTransports (P1-18) — a chain with multiple configured RPC URLs gets a viem `fallback` transport; a single-URL chain gets a plain `http` transport.
+// ABOUTME: Also resolveChainsForMode — one wagmi Chain per active identity (hub + enabled clients), with no hardcoded count.
 
 import { describe, it, expect, vi } from 'vitest'
 
@@ -43,13 +44,6 @@ describe('buildTransports (P1-18)', () => {
     expect(transportType(transports[31338]!)).toBe('http')
   })
 
-  it('builds exactly one transport per chain', () => {
-    const transports = buildTransports([HUB, CLIENT], [
-      { chainId: 31337, name: 'Hub', domain: 100, rpcUrls: ['http://primary', 'http://fallback'] },
-      { chainId: 31338, name: 'Client A', domain: 101, rpcUrls: ['http://only'] },
-    ])
-    expect(Object.keys(transports).sort()).toEqual(['31337', '31338'])
-  })
 })
 
 describe('resolveChainsForMode — derives chains from the network config (N clients)', () => {

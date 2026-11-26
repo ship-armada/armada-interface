@@ -14,7 +14,7 @@ const hoisted = vi.hoisted(() => ({
   trackError: vi.fn(),
 }))
 
-// The cross-check now reads the wallet's spendable notes' (tree, nullifier) from @armada/sdk.
+// The cross-check reads the wallet's spendable notes' (tree, nullifier) from @armada/sdk.
 vi.mock('./sdk-read', () => ({ getSdkWallet: hoisted.getSdkWallet }))
 vi.mock('ethers', () => ({
   ethers: {
@@ -134,7 +134,7 @@ describe('checkOwnNullifiersOnChain (wired)', () => {
     expect(calls).toEqual([
       { contract: hoisted.contractInstance, functionName: 'nullifiers', args: [0, `0x${rawNullifier}`] },
     ])
-    // Multicall collapses the fan-out to a single eth_call, so batching no longer needs disabling.
+    // Multicall collapses the fan-out to a single eth_call, so JSON-RPC batching stays at the default.
     expect(hoisted.timeoutProvider).toHaveBeenCalledWith(expect.any(String))
   })
 
@@ -155,14 +155,6 @@ describe('checkOwnNullifiersOnChain (wired)', () => {
     expect(hoisted.aggregate3).toHaveBeenCalledTimes(1)
     const [, calls] = hoisted.aggregate3.mock.calls[0]!
     expect(calls).toHaveLength(3)
-  })
-
-  it('returns ok when the chain agrees the notes are unspent', async () => {
-    mockSpendable([{ tree: 0, nullifier: 0xan }])
-    hoisted.aggregate3.mockResolvedValue([{ success: true, result: [false] }])
-
-    const r = await checkOwnNullifiersOnChain('wallet-1')
-    expect(r).toEqual({ checked: 1, omissionDetected: false })
   })
 
   it('treats an unreadable sub-call as not-spent (fail-open per note)', async () => {

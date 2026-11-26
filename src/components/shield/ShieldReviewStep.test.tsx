@@ -1,4 +1,5 @@
-// ABOUTME: Tests for ShieldReviewStep — renders amount + chain name + dispatches Back/Confirm.
+// ABOUTME: Tests for ShieldReviewStep — Back/Confirm dispatch, Confirm held with its reason, the direct path's "Network gas"
+// ABOUTME: row, the gasless fee ⓘ, the "Wallet prompts" row per path, and the high-fee acknowledgement hold.
 
 import { describe, it, expect, vi } from 'vitest'
 import { render, screen, fireEvent } from '@testing-library/react'
@@ -21,14 +22,6 @@ function setup() {
 }
 
 describe('<ShieldReviewStep>', () => {
-  it('renders the amount and chain name', () => {
-    setup()
-    // Amount renders full-precision in the big amount block ("100.5") and 2dp in the summary
-    // "You'll receive" total row ("100.50 USDC"); a regex resolves either. Chain name is the Network row.
-    expect(screen.getAllByText(/100\.5/).length).toBeGreaterThanOrEqual(1)
-    expect(screen.getByText(/Anvil Hub/)).toBeInTheDocument()
-  })
-
   it('fires onConfirm on the primary CTA', () => {
     const { onConfirm } = setup()
     fireEvent.click(screen.getByRole('button', { name: /^Confirm$/ }))

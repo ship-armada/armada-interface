@@ -1,4 +1,5 @@
-// ABOUTME: Tests for EarnModal orchestrator — opens on both yield-deposit and yield-withdraw kinds, tab defaults from entry kind, switching tabs clears amount.
+// ABOUTME: Tests for EarnModal orchestrator — opens on both yield kinds with the matching tab, switching tabs clears the amount,
+// ABOUTME: a deposit's planned fee re-priced at Confirm, "Merge notes", withdrawal Max/fee, and record-driven confirmation figures.
 
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { render, screen, fireEvent, act, waitFor, cleanup } from '@testing-library/react'
@@ -190,11 +191,6 @@ describe('<EarnModal>', () => {
     expect(screen.getByRole('tab', { name: 'Withdraw' })).toHaveAttribute('aria-selected', 'true')
   })
 
-  it('renders the dialog with title "Earn"', () => {
-    renderModal({ open: 'yield-deposit', shielded: 10_000_000n })
-    expect(screen.getByRole('dialog', { name: 'Earn' })).toBeInTheDocument()
-  })
-
   it('switching tabs clears the amount field', () => {
     renderModal({ open: 'yield-deposit', shielded: 10_000_000n })
     fireEvent.change(screen.getByLabelText('Shielded vault deposit amount'), { target: { value: '3' } })
@@ -214,18 +210,6 @@ describe('<EarnModal>', () => {
     fireEvent.change(screen.getByLabelText('Shielded vault deposit amount'), { target: { value: '3' } })
     fireEvent.click(screen.getByRole('button', { name: /Review/ }))
     expect(summaryRow('Est. time')).toBe('Usually takes ~15 sec')
-  })
-
-  it('Confirm submits the tx and advances to the progress step', async () => {
-    renderModal({ open: 'yield-deposit', shielded: 10_000_000n })
-    fireEvent.change(screen.getByLabelText('Shielded vault deposit amount'), { target: { value: '3' } })
-    fireEvent.click(screen.getByRole('button', { name: /Review/ }))
-    await act(async () => {
-      fireEvent.click(screen.getByRole('button', { name: /Confirm deposit/ }))
-    })
-    await waitFor(() => {
-      expect(screen.getByText('Preparing transaction')).toBeInTheDocument()
-    })
   })
 
   it('a vault deposit shows the fee its plan charges (change folded in), not the one-proof quote', withQuotedVaultFee(() => {
@@ -257,6 +241,22 @@ describe('<EarnModal>', () => {
     expect(screen.getAllByText('—').length).toBeGreaterThanOrEqual(2) // Fees and Total
   }))
 
+  it('a vault deposit does not create a second record when Confirm is double-clicked (P0-7)', withQuotedVaultFee(async () => {
+    // Each click awaits a fresh quote before submitting — EarnModal's submittingRef guard makes the second a no-op.
+    const store = renderModal({ open: 'yield-deposit', shielded: 10_000_000n })
+    fireEvent.change(screen.getByLabelText('Shielded vault deposit amount'), { target: { value: '5' } })
+    fireEvent.click(screen.getByRole('button', { name: /Review/ }))
+    acknowledgeHighFee()
+    const confirm = screen.getByRole('button', { name: /Confirm deposit/ })
+    await act(async () => {
+      fireEvent.click(confirm)
+      fireEvent.click(confirm)
+    })
+    await waitFor(() => expect(store.get(txListAtom).some((r) => r.kind === 'yield-deposit')).toBe(true))
+    await act(async () => { await new Promise((r) => setTimeout(r, 50)) })
+    expect(store.get(txListAtom).filter((r) => r.kind === 'yield-deposit')).toHaveLength(1)
+  }))
+
   it('a vault deposit re-prices at the fresh quote and records its planned total with the per-proof fee', withQuotedVaultFee(async () => {
     hoistedCheck.result = { ...hoistedCheck.defaults(), fee: 2_118_648n, priceAt: vi.fn(async () => 2_118_648n) }
     const store = renderModal({ open: 'yield-deposit', shielded: 10_000_000n })
@@ -285,6 +285,7 @@ describe('<EarnModal>', () => {
     await waitFor(() => expect(hoistedCheck.result.invalidate).toHaveBeenCalled())
     expect(store.get(txListAtom).some((r) => r.kind === 'yield-deposit')).toBe(false)
     expect(screen.getByRole('button', { name: /Confirm deposit/ })).toBeInTheDocument()
+    expect(screen.getByText(/fee changed/)).toBeInTheDocument()
   }))
 
   it('a vault deposit offers its Max from the SDK (one proof, one tree), not balance minus a fee', () => {

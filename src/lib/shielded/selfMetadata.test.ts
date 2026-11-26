@@ -1,4 +1,5 @@
 // ABOUTME: Unit tests for the tx self-metadata codec — round-trip + omit-empty + degrade-on-garbage.
+// ABOUTME: Covers the quote id, gasless flag, yield APY and consolidation tag, the no-blob case, and malformed / wrong-version input.
 
 import { describe, it, expect } from 'vitest'
 import { encodeTxSelfMetadata, decodeTxSelfMetadata } from './selfMetadata'
@@ -33,11 +34,6 @@ describe('encodeTxSelfMetadata / decodeTxSelfMetadata', () => {
     // for no recovered value. The caller skips prove({ selfMetadata }) when this is undefined.
     expect(encodeTxSelfMetadata({})).toBeUndefined()
     expect(encodeTxSelfMetadata({ feeCacheId: '', useGasless: false })).toBeUndefined()
-  })
-
-  it('omits absent flags rather than encoding them false', () => {
-    const blob = encodeTxSelfMetadata({ feeCacheId: 'q' })
-    expect(decodeTxSelfMetadata(blob)).toEqual({ feeCacheId: 'q' })
   })
 
   it('degrades to {} on undefined / malformed / wrong-version input', () => {

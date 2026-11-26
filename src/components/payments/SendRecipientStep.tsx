@@ -22,7 +22,8 @@ import { RecentAddressList } from './RecentAddressList'
 import type { RecentRecipient } from '@/lib/tx/recentRecipients'
 import styles from './SendRecipientStep.module.css'
 
-/** Which flow the shared Send/Withdraw modal is running as — drives minimal copy differences. */
+/** Which copy the shared send/withdraw step components use: `send` in SendModal; `withdraw` for the Unshield tab's
+ *  review/confirmation, ActivityReceipt's unshield-to-self receipts and SendModal's confirmation paid to your own wallet. */
 export type SendFlowVariant = 'send' | 'withdraw'
 
 /** Middle-truncate so the longest form that fits `maxWidthPx` is shown. */

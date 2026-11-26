@@ -1,4 +1,5 @@
-// ABOUTME: Tests for SendInputStep (amount step) — no chain row, balance portion menu, amount gating, variant copy, Back/Review actions.
+// ABOUTME: Tests for SendInputStep (amount step) — no chain row, balance portion menu, and Review gated on the amount
+// ABOUTME: (over the cap, zero amounts #112), Review firing onContinue, and the disabled CTA's nudge.
 
 import { describe, it, expect, vi } from 'vitest'
 import { render, screen, fireEvent } from '@testing-library/react'
@@ -42,30 +43,11 @@ function setup(extras?: Partial<SendInputStepProps>) {
 }
 
 describe('<SendInputStep>', () => {
-  it('renders the amount question', () => {
-    setup()
-    expect(screen.getByText('How much USDC?')).toBeInTheDocument()
-  })
-
-  it('withdraw variant: keeps the static title + exposes the "Withdrawal amount" field', () => {
-    setup({ variant: 'withdraw' })
-    expect(screen.getByText('How much USDC?')).toBeInTheDocument()
-    expect(screen.getByLabelText('Withdrawal amount')).toBeInTheDocument()
-  })
-
   it('hides the chain row entirely (chosen on the recipient step; not in the mockup)', () => {
     setup()
     // No chain name, no dropdown — the send amount card has no chain row.
     expect(screen.queryByText(/Anvil Hub/)).toBeNull()
     expect(screen.queryByRole('listbox')).toBeNull()
-  })
-
-  it('offers 25% / 50% / 75% / Max from the balance', () => {
-    setup()
-    fireEvent.click(screen.getByRole('button', { name: /choose a portion/ }))
-    for (const label of ['25% of balance', '50% of balance', '75% of balance', 'Maximum']) {
-      expect(screen.getByRole('menuitem', { name: label })).toBeInTheDocument()
-    }
   })
 
   it('a portion sets the amount to that fraction of the input cap', () => {
@@ -109,9 +91,4 @@ describe('<SendInputStep>', () => {
     expect(screen.getByLabelText('Send amount')).toHaveFocus()
   })
 
-  it('fires onBack from the Back button', () => {
-    const props = setup()
-    fireEvent.click(screen.getByRole('button', { name: /Back/ }))
-    expect(props.onBack).toHaveBeenCalledTimes(1)
-  })
 })

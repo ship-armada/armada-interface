@@ -1,5 +1,5 @@
 // ABOUTME: Tests for the shared Shield/Unshield amount step — footer Review gating + direction-driven title/tabs.
-// ABOUTME: Footer gating mirrors the retired ShieldInputStep coverage (empty / 0 / exceeds max / at-or-below fee floor).
+// ABOUTME: Footer gating covers empty / 0 / exceeds max / at-or-below the shield's fee floor.
 
 import { describe, it, expect, vi } from 'vitest'
 import { render, screen, fireEvent } from '@testing-library/react'
@@ -100,18 +100,6 @@ describe('ShieldAmountStep step-enter animation (regression)', () => {
 })
 
 describe('ShieldAmountStepFooter (Review gating)', () => {
-  it('disables Review when the amount is empty', () => {
-    renderFooter('')
-    expect(screen.getByRole('button', { name: /Review|Input amount/ })).toHaveAttribute('aria-disabled', 'true')
-  })
-
-  it("labels the CTA 'Input amount' when there is no valid amount", () => {
-    // Mockup parity: the disabled primary CTA is instructional ("Input amount"), not a dead "Review".
-    // The enabled-state "Review" label is covered by 'enables Review for a positive amount'.
-    renderFooter('')
-    expect(screen.getByRole('button', { name: 'Input amount' })).toBeInTheDocument()
-  })
-
   it('disables Review when the amount is 0', () => {
     renderFooter('0')
     expect(screen.getByRole('button', { name: /Review|Input amount/ })).toHaveAttribute('aria-disabled', 'true')

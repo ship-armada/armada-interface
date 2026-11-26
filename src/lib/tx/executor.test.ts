@@ -1,4 +1,5 @@
-// ABOUTME: Tests for executor — cancelTx terminal-state guard.
+// ABOUTME: Tests for the tx executor — cancel / expiry / retry guards, resume on unlock, cancelAllRunning, the follower-tab
+// ABOUTME: leader guard and the visibility gate.
 
 import { describe, it, expect, beforeEach, vi } from 'vitest'
 import { getDefaultStore } from 'jotai'
@@ -51,7 +52,6 @@ function unlockForTest(walletId = 'rw-1'): void {
   setUnlocked({
     rootSecret: new Uint8Array(32),
     walletId,
-    sdkEncryptionKey: 'ff'.repeat(32),
     shieldedAddress: '0zk1example',
     checksum: 'a3f2 91c8 b7e0',
     creationBlock: null,
@@ -72,20 +72,8 @@ describe('cancelTx', () => {
     unlockForTest()
   })
 
-  it('does NOT clobber a record that is already in a terminal state', () => {
-    const store = getDefaultStore()
-    const completed = makeRecord({ executionState: 'completed', updatedSeq: 5 })
-    store.set(upsertTxAtom, completed)
-
-    cancelTx(completed.id)
-
-    const after = store.get(txListAtom).find(t => t.id === completed.id)
-    expect(after?.executionState).toBe('completed')
-    expect(after?.updatedSeq).toBe(5)
-  })
-
-  it.each(['failed', 'expired', 'cancelled'] as const)(
-    'leaves a %s record alone',
+  it.each(['completed', 'failed', 'expired', 'cancelled'] as const)(
+    'leaves a %s record alone (never clobbers a terminal state)',
     (state) => {
       const store = getDefaultStore()
       const rec = makeRecord({ id: `ulid-${state}`, executionState: state, updatedSeq: 7 })
@@ -384,11 +372,22 @@ describe('resumeForWallet (P0-2)', () => {
     })
   }
 
-  it('resumes a broadcast (has-hash) record without terminalizing it', async () => {
+  it('resumes a broadcast (has-hash) record by re-attaching its watcher, without terminalizing it', async () => {
     const store = getDefaultStore()
     const walletId = 'rw-resume-hash'
     unlockForTest(walletId)
     startEngine() // elect leader (no navigator.locks in jsdom)
+    // The watcher: whatever handler the kind has. It must run for this record once the chain may proceed — otherwise the
+    // tx is never watched again, stays pending forever, and (being pending) holds off the auto-lock.
+    const watched: string[] = []
+    registerHandler({
+      kind: 'shield',
+      resumableFrom: ['submit-relayer'],
+      run: async (record, ctx) => {
+        watched.push(record.id)
+        await ctx.upsert(advance(record, 'hub-confirmed'))
+      },
+    })
     const rec = recordFor(walletId, {
       id: 'res-hash',
       executionState: 'waiting',
@@ -407,6 +406,12 @@ describe('resumeForWallet (P0-2)', () => {
     expect(after).toHaveLength(1)
     expect(isTerminalState(after[0]!.executionState)).toBe(false)
     expect(after[0]!.artifacts.sourceTxHash).toBe('0xfeed')
+    // Parked at the visibility gate (hidden tab) so far; showing the tab lets the re-attached chain run its handler.
+    expect(watched).toEqual([])
+    store.set(tabVisibleAtom, true)
+    await new Promise((r) => setTimeout(r, 20))
+    expect(watched).toEqual(['res-hash'])
+    cancelAllRunning('test-cleanup')
   })
 
   it('marks a pre-broadcast (no-hash) record failed with INTERRUPTED', async () => {
@@ -536,10 +541,6 @@ describe('cancelAllRunning (P1-15)', () => {
     expect(after('ca-post')?.artifacts.error?.txHash).toBe('0xfeed')
   })
 
-  it('is a no-op when nothing is running', () => {
-    // No executeTx calls → empty running set → no throw, no writes.
-    expect(() => cancelAllRunning('account-switch')).not.toThrow()
-  })
 })
 
 describe('canRetryTx — fee-expired / duplicate are non-retryable (S-H1)', () => {

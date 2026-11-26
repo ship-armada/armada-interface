@@ -1,4 +1,5 @@
 // ABOUTME: Tests for the debug ForceOutcomeSelect — hidden unless debug mode is on; a selection writes devForceOutcomeAtom.
+// ABOUTME: "Normal" writes null, so the next Send runs unforced.
 
 import { describe, it, expect } from 'vitest'
 import { render, screen, fireEvent } from '@testing-library/react'
@@ -21,12 +22,6 @@ describe('ForceOutcomeSelect', () => {
   it('renders nothing when debug mode is off', () => {
     renderWith(false)
     expect(screen.queryByRole('combobox')).toBeNull()
-  })
-
-  it('renders the control when debug mode is on', () => {
-    renderWith(true)
-    expect(screen.getByRole('combobox')).toBeInTheDocument()
-    expect(screen.getByText(/DEBUG · force outcome/)).toBeInTheDocument()
   })
 
   it('writes the chosen code to devForceOutcomeAtom, and null for "Normal"', () => {

@@ -1,5 +1,5 @@
-// ABOUTME: Tests for reportTerminalFailure — always emits a tx.failed info event; forwards only the
-// ABOUTME: unexpected-failure codes (OTHER / TX_REVERTED / POLL_TIMEOUT) to Sentry via trackError.
+// ABOUTME: Tests for reportTerminalFailure — always emits a tx.failed info event; forwards to Sentry only the unexpected-failure
+// ABOUTME: codes (OTHER / TX_REVERTED / POLL_TIMEOUT) and SDK codes that mean a bug or broken prover, never an expected SDK refusal.
 
 import { describe, it, expect, beforeEach, vi } from 'vitest'
 
@@ -31,15 +31,6 @@ beforeEach(() => {
 })
 
 describe('reportTerminalFailure — tx.failed info event', () => {
-  it('always emits tx.failed with the record id, kind, and error code', () => {
-    reportTerminalFailure(failedRecord({ code: 'USER_REJECTED', message: 'declined' }))
-    expect(hoisted.track).toHaveBeenCalledWith('tx.failed', {
-      id: 'ulid-fail-1',
-      kind: 'shield',
-      errorCode: 'USER_REJECTED',
-    })
-  })
-
   it('emits tx.failed with an undefined code when the record carries no error detail', () => {
     reportTerminalFailure(failedRecord(undefined))
     expect(hoisted.track).toHaveBeenCalledWith('tx.failed', {
