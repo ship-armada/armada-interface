@@ -3,6 +3,8 @@
 
 import { describe, it, expect, vi } from 'vitest'
 
+// The test setup replaces this module with an inert stand-in for every other test; this file tests the real one.
+vi.unmock('./wagmi')
 // Stub getDefaultConfig so importing wagmi.ts doesn't spin up WalletConnect/RainbowKit on load.
 vi.mock('@rainbow-me/rainbowkit', () => ({ getDefaultConfig: () => ({}) }))
 // Pin the chain identities so module-load `resolveChainsForMode()` is deterministic + side-effect-free.

@@ -4,7 +4,6 @@
 import { describe, it, expect, vi } from 'vitest'
 
 vi.mock('wagmi/actions', () => ({ getPublicClient: vi.fn(() => null) }))
-vi.mock('@/config/wagmi', () => ({ wagmiConfig: {} }))
 vi.mock('@/lib/shielded/unshield-xchain-sdk', () => ({ buildXchainUnshieldSdk: vi.fn() }))
 vi.mock('@/lib/shielded/sync', () => ({ refreshShieldedBalances: vi.fn(async () => {}) }))
 vi.mock('@/lib/shielded/pending-spend', () => ({

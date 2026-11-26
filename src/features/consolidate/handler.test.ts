@@ -11,7 +11,6 @@ const hoisted = vi.hoisted(() => ({
   poll: vi.fn(),
 }))
 
-vi.mock('@/config/wagmi', () => ({ wagmiConfig: {} }))
 vi.mock('@/lib/shielded/consolidate-sdk', () => ({ buildConsolidateSdk: hoisted.buildConsolidateSdk }))
 vi.mock('@/lib/shielded/pending-spend', () => ({
   markSpendPendingForRecord: hoisted.markSpendPendingForRecord,

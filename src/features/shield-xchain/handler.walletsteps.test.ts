@@ -3,7 +3,6 @@
 
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 
-vi.mock('@/config/wagmi', () => ({ wagmiConfig: {} }))
 vi.mock('@/lib/shielded/keyManager', () => ({
   isUnlocked: () => true,
   getWalletId: () => 'rw-1',

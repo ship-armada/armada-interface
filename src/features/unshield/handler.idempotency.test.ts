@@ -5,7 +5,6 @@ import { describe, it, expect, vi, beforeEach } from 'vitest'
 
 const sendTransactionMock = vi.hoisted(() => vi.fn(() => { throw new Error('sendTransaction must not be called on idempotent re-entry') }))
 vi.mock('wagmi/actions', () => ({ sendTransaction: sendTransactionMock }))
-vi.mock('@/config/wagmi', () => ({ wagmiConfig: {} }))
 
 // submitRelay must NEVER fire on a re-entry that already has a hash (a duplicate 409s + re-burns).
 const submitRelayMock = vi.hoisted(() => vi.fn(() => { throw new Error('submitRelay must not be called on idempotent re-entry') }))

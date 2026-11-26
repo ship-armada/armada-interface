@@ -5,7 +5,6 @@ import { describe, it, expect, vi, beforeEach } from 'vitest'
 
 const hoisted = vi.hoisted(() => ({ build: vi.fn() }))
 
-vi.mock('@/config/wagmi', () => ({ wagmiConfig: {} }))
 vi.mock('@/lib/shielded/unshield-xchain-sdk', () => ({ buildXchainUnshieldSdk: hoisted.build }))
 vi.mock('@/lib/shielded/pending-spend', () => ({
   markSpendPendingForRecord: vi.fn(async () => {}),

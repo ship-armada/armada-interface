@@ -1,8 +1,15 @@
-// ABOUTME: Vitest setup — registers @testing-library/jest-dom matchers and the fake IndexedDB shim.
+// ABOUTME: Vitest setup — jest-dom matchers, the fake IndexedDB shim, and an inert wagmi config (no WalletConnect boot).
 // ABOUTME: Loaded automatically via vitest.config.ts → test.setupFiles. Also polyfills jsdom gaps (matchMedia, ResizeObserver, scrollTo, canvas).
 
+import { vi } from 'vitest'
 import '@testing-library/jest-dom'
 import 'fake-indexeddb/auto'
+
+// The real wagmi config is RainbowKit's getDefaultConfig, which boots WalletConnect's core on import; it finishes after
+// the importing test and logs hundreds of pino lines into the run (#69). No test talks to a wallet through it — wallet
+// and RPC calls are mocked at wagmi/actions or above — so every test gets an inert stand-in. config/wagmi.test.ts
+// unmocks it to test the real module (with RainbowKit stubbed).
+vi.mock('@/config/wagmi', () => ({ wagmiConfig: {} }))
 
 // jsdom implements neither matchMedia nor ResizeObserver; motion-aware components (BalanceCard,
 // BalanceScrambleValue, RecentActivityList) read them. Provide inert stubs so they render under test.

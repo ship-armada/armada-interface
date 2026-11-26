@@ -12,9 +12,6 @@ const wagmi = vi.hoisted(() => ({
 }))
 vi.mock('wagmi/actions', () => wagmi)
 
-// Stub the wagmi config so importing the handler doesn't spin up WalletConnect/Lit in the test env.
-vi.mock('@/config/wagmi', () => ({ wagmiConfig: {} }))
-
 const ensureChainMock = vi.hoisted(() => vi.fn(() => { throw new Error('ensureChain must not be called on idempotent re-entry') }))
 vi.mock('@/lib/network-switch', () => ({ ensureChain: ensureChainMock }))
 

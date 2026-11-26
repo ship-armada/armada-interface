@@ -11,7 +11,6 @@ const wagmi = vi.hoisted(() => ({
   getPublicClient: vi.fn(() => ({ getBlockNumber: async () => 100n })),
 }))
 vi.mock('wagmi/actions', () => wagmi)
-vi.mock('@/config/wagmi', () => ({ wagmiConfig: {} }))
 const ensureChainMock = vi.hoisted(() => vi.fn(() => { throw new Error('ensureChain must not be called on idempotent re-entry') }))
 vi.mock('@/lib/network-switch', () => ({ ensureChain: ensureChainMock }))
 const submitRelayMock = vi.hoisted(() => vi.fn(() => { throw new Error('submitRelay must not be called on idempotent re-entry') }))
