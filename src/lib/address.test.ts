@@ -1,5 +1,5 @@
 // ABOUTME: Tests for lib/address — EVM / shielded validators (mixed-case + whitespace tolerance) and the
-// ABOUTME: counterparty display split (fixed prefix + the meaningful head/tail a user verifies).
+// ABOUTME: counterparty display split (0zk: first 8 + last 4 of the whole string; 0x: "0x" + 4 + 4).
 
 import { describe, it, expect } from 'vitest'
 import {
