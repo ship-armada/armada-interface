@@ -1,11 +1,11 @@
 // ABOUTME: Tests useOpenActionModal — the one way into a flow: connect when disconnected, sign in when locked (the card's inline
-// ABOUTME: sign-in, with the action queued to resume after unlock), straight in when unlocked; called with no flow it just signs in.
+// ABOUTME: sign-in, with the action queued to resume after unlock), straight in when unlocked; and useContinueWithWallet's queued continue.
 
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { renderHook, act } from '@testing-library/react'
 import { Provider, createStore } from 'jotai'
-import { useOpenActionModal } from './useOpenActionModal'
-import { openModalAtom, signInResumeAtom } from '@/state/ui'
+import { useContinueWithWallet, useOpenActionModal } from './useOpenActionModal'
+import { openModalAtom, signInResumeAtom, signInStatusAtom } from '@/state/ui'
 import { activeShieldedWalletIdAtom, evmAddressAtom, shieldedWalletsAtom } from '@/state/wallet'
 import type { ShieldedWalletState } from '@/lib/shielded/wallet'
 
@@ -116,5 +116,55 @@ describe('useOpenActionModal', () => {
     rerender()
     act(() => store.set(evmAddressAtom, WALLET))
     expect(startSignIn).not.toHaveBeenCalled()
+  })
+})
+
+describe('useContinueWithWallet', () => {
+  beforeEach(() => {
+    isConnected = true
+    startSignIn.mockClear()
+  })
+
+  function setupContinue() {
+    const store = createStore()
+    store.set(evmAddressAtom, WALLET)
+    store.set(shieldedWalletsAtom, { w1: { id: 'w1', status: 'locked' } as ShieldedWalletState })
+    store.set(activeShieldedWalletIdAtom, 'w1')
+    const action = vi.fn()
+    const hook = renderHook(({ active }: { active: boolean }) => useContinueWithWallet(action, active), {
+      initialProps: { active: true },
+      wrapper: ({ children }) => <Provider store={store}>{children}</Provider>,
+    })
+    const unlock = () => act(() => store.set(shieldedWalletsAtom, { w1: { id: 'w1', status: 'unlocked' } as ShieldedWalletState }))
+    const attempt = (error: string | null) => {
+      act(() => store.set(signInStatusAtom, { submitting: true, error: null }))
+      act(() => store.set(signInStatusAtom, { submitting: false, error }))
+    }
+    return { store, action, unlock, attempt, ...hook }
+  }
+
+  it('signs in, then continues once the wallet unlocks', () => {
+    const { result, action, unlock } = setupContinue()
+    act(() => result.current())
+    expect(startSignIn).toHaveBeenCalledTimes(1)
+    expect(action).not.toHaveBeenCalled()
+    unlock()
+    expect(action).toHaveBeenCalledTimes(1)
+  })
+
+  it('drops the continue when the sign-in is declined, so a later sign-in from elsewhere does not run it', () => {
+    const { result, action, unlock, attempt } = setupContinue()
+    act(() => result.current())
+    attempt('Declined in wallet')
+    unlock()
+    expect(action).not.toHaveBeenCalled()
+  })
+
+  it('drops the continue when the flow closes before the wallet unlocks', () => {
+    const { result, action, unlock, rerender } = setupContinue()
+    act(() => result.current())
+    rerender({ active: false })
+    unlock()
+    expect(action).not.toHaveBeenCalled()
   })
 })

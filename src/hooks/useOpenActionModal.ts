@@ -5,7 +5,7 @@ import { useCallback, useEffect, useRef } from 'react'
 import { useAtom, useAtomValue, useSetAtom } from 'jotai'
 import { useAccount } from 'wagmi'
 import { useConnectModal } from '@rainbow-me/rainbowkit'
-import { openModalAtom, signInAwaitingConnectAtom, signInResumeAtom, type ActionModalKind } from '@/state/ui'
+import { openModalAtom, signInAwaitingConnectAtom, signInResumeAtom, signInStatusAtom, type ActionModalKind } from '@/state/ui'
 import { evmAddressAtom, shieldedWalletAtom } from '@/state/wallet'
 import { useSignIn } from '@/hooks/useSignIn'
 
@@ -62,12 +62,16 @@ export function useOpenActionModal() {
  * Run `action` now when the shielded wallet is unlocked. Otherwise connect (RainbowKit) and sign in,
  * then run the latest `action` once unlock lands — so a flow can stay on its amount step and continue
  * at Review / Create link. The ref is refreshed every render so the callback sees the unlocked wallet.
+ * The queued continue is dropped when the flow closes (`active` false) or a sign-in attempt ends still
+ * locked (declined / failed), so a later sign-in from anywhere else doesn't run it.
  */
-export function useContinueWithWallet(action: () => void): () => void {
+export function useContinueWithWallet(action: () => void, active: boolean): () => void {
   const unlocked = useAtomValue(shieldedWalletAtom).status === 'unlocked'
+  const signInSubmitting = useAtomValue(signInStatusAtom).submitting
   const openActionModal = useOpenActionModal()
   const actionRef = useRef(action)
   const pendingRef = useRef(false)
+  const wasSubmittingRef = useRef(signInSubmitting)
   actionRef.current = action
 
   useEffect(() => {
@@ -75,6 +79,15 @@ export function useContinueWithWallet(action: () => void): () => void {
     pendingRef.current = false
     actionRef.current()
   }, [unlocked])
+
+  useEffect(() => {
+    if (!active) pendingRef.current = false
+  }, [active])
+
+  useEffect(() => {
+    if (wasSubmittingRef.current && !signInSubmitting && !unlocked) pendingRef.current = false
+    wasSubmittingRef.current = signInSubmitting
+  }, [signInSubmitting, unlocked])
 
   return useCallback(() => {
     if (unlocked) {

@@ -65,7 +65,7 @@ export function EarnModal() {
 
   // Flow state
   const [step, setStep] = useState<LocalStep>('input')
-  const continueToReview = useContinueWithWallet(() => setStep('review'))
+  const continueToReview = useContinueWithWallet(() => setStep('review'), isOpen)
   const [errorAtStep, setErrorAtStep] = useState<FlowVisibleStep | undefined>(undefined)
   const [submitError, setSubmitError] = useState<string | null>(null)
   const [submittedKind, setSubmittedKind] = useState<'yield-deposit' | 'yield-withdraw' | null>(null)

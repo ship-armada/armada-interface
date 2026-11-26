@@ -67,7 +67,7 @@ export function ShieldModal() {
   const unshieldFlow = useUnshieldFlow(isOpen)
   const continueToReview = useContinueWithWallet(() => {
     ;(tab === 'shield' ? shieldFlow : unshieldFlow).onContinueToReview()
-  })
+  }, isOpen)
   const arrivingUsdc = useAtomValue(balanceProjectionAtom).usdc
   const usdcBalances = useAtomValue(usdcBalancesAtom)
   const chainBalanceLabels: Record<number, string> = {}

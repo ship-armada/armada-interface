@@ -104,7 +104,7 @@ export function RequestModal() {
     })
   }
 
-  const createLink = useContinueWithWallet(handleCreateLink)
+  const createLink = useContinueWithWallet(handleCreateLink, isOpen)
 
   if (!isOpen && !exiting) return null
 
