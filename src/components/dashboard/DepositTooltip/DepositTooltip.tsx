@@ -1,6 +1,6 @@
 // ABOUTME: Callout card guiding users into the shielded pool; doubles as an earn/APY banner via optional props.
 // ABOUTME: Ported from the armada-app design mockup.
-import { useState, type ComponentType, SVGProps } from 'react'
+import { useState, type ComponentType, type SVGProps } from 'react'
 import { InformationCircleIcon, PlusIcon } from '@heroicons/react/24/outline'
 import { TokenBadge } from '@/components/dashboard/TokenBadge'
 import { VaultHowItWorksDialog } from '@/components/dashboard/VaultHowItWorksDialog/VaultHowItWorksDialog'
