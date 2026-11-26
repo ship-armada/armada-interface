@@ -1,4 +1,4 @@
-// ABOUTME: Private-USDC balance card — address + animated balance + Shield/Send/Request/Earn action row + optional vault position bar.
+// ABOUTME: Private-USDC balance card — address (or, locked, Connect / Sign in + one note) + animated balance + action row + vault bar.
 // ABOUTME: While the first scan runs, the figure slot shows the loader (or the failure) instead of a separate sync card.
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties } from 'react'
 import {
@@ -28,6 +28,7 @@ import { VaultPositionBar } from '@/components/dashboard/VaultPositionBar'
 import { useFineHover } from '@/hooks/useFineHover'
 import { useMobileLayout } from '@/hooks/useMobileLayout'
 import { formatUsdcAmount, truncateArmadaAddress } from '@/components/dashboard/dashboardFormat'
+import type { SignInNote } from '@/components/dashboard/signInNotes'
 import styles from './BalanceCard.module.css'
 
 export type BalanceCardActionLayout = 'default' | 'v2'
@@ -59,8 +60,14 @@ export interface BalanceCardProps {
   onBalanceHiddenChange?: (hidden: boolean) => void
   /** User's shielded Armada address — shown above the balance label when set. */
   armadaAddress?: string
-  /** Opens connect when there is no wallet. Shown in the address pill's place. */
-  onConnect?: () => void
+  /** While locked: the Connect wallet / Sign in button in the address pill's place, and one line under it (`signInNotes`). */
+  signIn?: {
+    label: string
+    /** Wagmi reconnecting or the wallet prompt open: the button waits. */
+    busy: boolean
+    onClick: () => void
+    note: SignInNote | null
+  }
   /** The balance includes a figure the chain hasn't confirmed yet (a send's change, an incoming shield — 3B): "Confirming…"
    *  beside the label until it has. */
   confirming?: boolean
@@ -136,7 +143,7 @@ export function BalanceCard({
   balanceHidden: balanceHiddenProp,
   onBalanceHiddenChange,
   armadaAddress,
-  onConnect,
+  signIn,
   confirming = false,
   syncing = false,
   syncFailed = false,
@@ -457,14 +464,32 @@ export function BalanceCard({
                     {armadaAddressCopied && !touchTip ? 'Copied' : truncateArmadaAddress(armadaAddress)}
                   </button>
                 </Tooltip>
-              ) : onConnect ? (
-                <Button
-                  variant="primary"
-                  size="sm"
-                  label="Connect wallet"
-                  showIcon={false}
-                  onClick={onConnect}
-                />
+              ) : signIn ? (
+                <div className={styles.signIn}>
+                  <Button
+                    variant="primary"
+                    size="sm"
+                    label={signIn.label}
+                    showIcon={false}
+                    disabled={signIn.busy}
+                    loading={signIn.busy}
+                    onClick={signIn.onClick}
+                  />
+                  {signIn.note ? (
+                    <p
+                      role={signIn.note.tone === 'error' ? 'alert' : undefined}
+                      className={[
+                        'armada-text-ui-body-sm',
+                        styles.signInNote,
+                        signIn.note.tone === 'error' && styles.signInNoteError,
+                      ]
+                        .filter(Boolean)
+                        .join(' ')}
+                    >
+                      {signIn.note.text}
+                    </p>
+                  ) : null}
+                </div>
               ) : null}
               <div
                 className={[styles.balanceStack, balanceArriving && styles.balanceStackEnter]

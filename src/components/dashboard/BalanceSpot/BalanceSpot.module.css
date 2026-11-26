@@ -1,7 +1,7 @@
 /* ABOUTME: BalanceSpot styling — the balance spot's card surface (frost gradient or solid, radius, entrance), its height morph and
    ABOUTME: face cross-fade, and the shared Armada mark positioned where the sign-in and sync faces leave its ring-sized space. */
 
-/* The card surface. The faces inside (SignInCard / SyncCard / BalanceCard, on BalanceCard.module.css .card) bring the padding
+/* The card surface. The faces inside (SyncCard / BalanceCard, on BalanceCard.module.css .card) bring the padding
    and layout but no surface, so the surface — and its entrance on page load — happens once, here. */
 .card {
   position: relative;
@@ -79,7 +79,7 @@
 }
 
 /* The Armada mark sign-in and sync share: one element, so it neither moves nor fades between them. It sits in the ring-sized
-   box both faces leave at their top (SignInCard .brandMark, SyncCard .tickRing — 152px), inside the faces' padding
+   box the sync face leaves at its top (SyncCard .tickRing — 152px), inside the faces' padding
    (BalanceCard.module.css .card --balance-card-padding). Change them together. */
 .mark {
   position: absolute;

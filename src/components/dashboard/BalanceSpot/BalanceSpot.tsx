@@ -10,7 +10,7 @@ import styles from './BalanceSpot.module.css'
 export type BalanceSpotFace = 'sign-in' | 'sync' | 'balance'
 
 export interface BalanceSpotProps {
-  /** Which face is showing; `children` is that face's content (SignInCard / SyncCard / BalanceCard). */
+  /** Which face is showing; `children` is that face's content (the locked BalanceCard / SyncCard / the BalanceCard). */
   face: BalanceSpotFace
   /** Show the shared Armada mark — on the sign-in face and while syncing, where both faces leave a ring-sized space for it. */
   showMark: boolean

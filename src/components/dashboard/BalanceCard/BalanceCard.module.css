@@ -63,7 +63,7 @@
 }
 
 /* The card's content box — padding and layout. The surface (background, radius, entrance) is BalanceSpot's, which the balance
-   spot's faces (this card, SignInCard, SyncCard) share. */
+   spot's faces (this card, locked or signed in, and SyncCard) share. */
 .card {
   width: 100%;
   height: auto;
@@ -511,6 +511,24 @@
 .armadaAddress:focus-visible {
   outline: calc(var(--primitives-borderWidth-default) * 1px) solid var(--semantic-color-border-focus);
   outline-offset: calc(var(--primitives-spacing-1) * 1px);
+}
+
+/* Locked: the Connect wallet / Sign in button in the address pill's place, with one line under it (an error, the
+   first-time two-signature note, a waiting pay link, or why it locked). */
+.signIn {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--primitives-spacing-2);
+}
+
+.signInNote {
+  margin: 0;
+  color: var(--semantic-color-text-muted);
+}
+
+.signInNoteError {
+  color: var(--semantic-color-status-error);
 }
 
 .armadaAddressCopied {

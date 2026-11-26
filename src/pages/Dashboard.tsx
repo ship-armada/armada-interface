@@ -3,6 +3,7 @@
 
 import { useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react'
 import { useAtom, useAtomValue, useSetAtom } from 'jotai'
+import { useAccount } from 'wagmi'
 import { ChartBarIcon } from '@heroicons/react/24/outline'
 import { BalanceCard } from '@/components/dashboard/BalanceCard'
 import { DepositTooltip } from '@/components/dashboard/DepositTooltip'
@@ -33,7 +34,19 @@ import {
   activityPanelOpenAtom,
   receiptTxIdAtom,
   repeatIntentAtom,
+  lockReasonAtom,
+  paymentIntentAtom,
+  signInStatusAtom,
 } from '@/state/ui'
+import { preferencesAtom } from '@/state/preferences'
+import { readStoredWalletId, readStoredWalletIdFor } from '@/lib/shielded/wallet'
+import {
+  lockNoteFor,
+  payNoteFor,
+  signInButtonLabel,
+  signInNoteFor,
+  type SignInConnection,
+} from '@/components/dashboard/signInNotes'
 import { repeatModalFor } from '@/components/dashboard/repeatIntent'
 import { useTxInView } from '@/hooks/useTxInView'
 import {
@@ -80,6 +93,12 @@ export function Dashboard() {
   )
   const requestLinks = useAtomValue(requestLinksAtom)
   const evmAddress = useAtomValue(evmAddressAtom)
+  // Before sign-in: the locked card's inputs — wallet connection and address, the sign-in attempt, why it locked, a waiting pay link.
+  const { status: connectionStatus, address: connectedAddress } = useAccount()
+  const signInStatus = useAtomValue(signInStatusAtom)
+  const lockReason = useAtomValue(lockReasonAtom)
+  const { autoLockMinutes } = useAtomValue(preferencesAtom)
+  const paymentIntent = useAtomValue(paymentIntentAtom)
   // While the first sync runs after sign-in: its progress / failure, and whether a retry was already made.
   const syncState = useAtomValue(syncStateAtom)
   const syncRetried = useAtomValue(syncRetryEpochAtom) > 0
@@ -290,6 +309,30 @@ export function Dashboard() {
   const activityFace: BalanceSpotFace = locked ? 'sign-in' : gated ? 'sync' : 'balance'
   const syncFailed = syncState.status === 'failed'
 
+  // Locked: the card's Connect wallet / Sign in button (connects if needed, then asks for the signature — useOpenActionModal →
+  // useSignIn) and the one line under it. The first sign-in for an address on this device double-signs (the determinism check);
+  // before a wallet connects, judge by the device: no wallet stored here at all means the first prompt will be one of two.
+  const connection: SignInConnection =
+    connectionStatus === 'reconnecting' || connectionStatus === 'connecting'
+      ? 'reconnecting'
+      : connectionStatus === 'connected'
+        ? 'connected'
+        : 'disconnected'
+  const firstTimeOnDevice =
+    locked && (connectedAddress ? readStoredWalletIdFor(connectedAddress) === null : readStoredWalletId() === null)
+  const signIn = {
+    label: signInButtonLabel(connection, signInStatus.submitting),
+    busy: connection === 'reconnecting' || signInStatus.submitting,
+    onClick: () => openActionModal(),
+    note: signInNoteFor({
+      error: signInStatus.error,
+      submitting: signInStatus.submitting,
+      firstTimeOnDevice,
+      payNote: payNoteFor(paymentIntent),
+      lockNote: lockNoteFor(lockReason, autoLockMinutes),
+    }),
+  }
+
   // Page-load cascade: activity enters last, after the hero → actions → banner beats — when it first shows with the balance.
   // Anything that appears after that first reveal enters at once.
   activityVisibleOnPaintRef.current = activityFirstPaint(activityVisibleOnPaintRef.current, activityFace, showActivity)
@@ -311,7 +354,7 @@ export function Dashboard() {
               balance={0}
               balanceHidden={balanceHidden}
               onBalanceHiddenChange={setBalanceHidden}
-              onConnect={evmAddress ? undefined : () => openActionModal()}
+              signIn={signIn}
               onSend={() => setOpenModal('payment')}
               onDeposit={() => setOpenModal('shield')}
               onRequest={() => setOpenModal('request')}
