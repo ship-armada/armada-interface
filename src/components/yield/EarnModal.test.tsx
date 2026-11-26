@@ -291,7 +291,8 @@ describe('<EarnModal>', () => {
   it('a vault deposit offers its Max from the SDK (one proof, one tree), not balance minus a fee', () => {
     hoistedCheck.result = { ...hoistedCheck.defaults(), maxInput: 5_832_098n }
     renderModal({ open: 'yield-deposit', shielded: 10_000_000n })
-    fireEvent.click(screen.getByRole('button', { name: /Max/ }))
+    fireEvent.click(screen.getByRole('button', { name: /choose a portion/ }))
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Maximum' }))
     expect(screen.getByLabelText('Shielded vault deposit amount')).toHaveValue('5.832098')
   })
 
@@ -418,7 +419,8 @@ describe('<EarnModal>', () => {
       hoistedCheck.result = { ...hoistedCheck.defaults(), fee: 0n, maxInput: MAX_SHARES }
       const store = renderModal({ open: 'yield-withdraw', shielded: 20_000_000n })
       act(() => store.set(yieldSharesAtom, 20n * 10n ** 18n))
-      fireEvent.click(screen.getByRole('button', { name: /Max/ }))
+      fireEvent.click(screen.getByRole('button', { name: /choose a portion/ }))
+      fireEvent.click(screen.getByRole('menuitem', { name: 'Maximum' }))
       expect(screen.getByLabelText('Shielded vault withdrawal amount')).toHaveValue('10.000009')
       fireEvent.click(screen.getByRole('button', { name: /Review/ }))
       await act(async () => {

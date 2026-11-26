@@ -514,7 +514,8 @@ describe('<SendModal>', () => {
       hoistedCheck.result = { ...hoistedCheck.defaults(), maxInput: 5_832_098n }
       renderModal({ open: 'payment', shielded: 10_000_000n })
       completeRecipientStep(VALID_EVM, '31337')
-      fireEvent.click(screen.getByRole('button', { name: /Max/ }))
+      fireEvent.click(screen.getByRole('button', { name: /choose a portion/ }))
+      fireEvent.click(screen.getByRole('menuitem', { name: 'Maximum' }))
       expect(screen.getByLabelText('Send amount')).toHaveValue('5.832098')
     })
 
@@ -666,7 +667,8 @@ describe('<SendModal>', () => {
       hoistedPlan.plan = { ...hoistedPlan.defaults(), maxInput: 9_960_000n }
       renderModal({ open: 'payment', shielded: 10_000_000n })
       completeRecipientStep(VALID_0ZK)
-      fireEvent.click(screen.getByRole('button', { name: /Max/ }))
+      fireEvent.click(screen.getByRole('button', { name: /choose a portion/ }))
+      fireEvent.click(screen.getByRole('menuitem', { name: 'Maximum' }))
       expect(screen.getByLabelText('Send amount')).toHaveValue('9.96')
     })
 

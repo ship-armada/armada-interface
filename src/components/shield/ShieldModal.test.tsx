@@ -463,7 +463,8 @@ describe('<ShieldModal> — Shield/Unshield tabs', () => {
   it('an unshield offers its Max from the SDK (one proof, one tree), not balance minus a fee', () => {
     hoistedCheck.result = { ...hoistedCheck.defaults(), maxInput: 5_832_098n }
     renderModal({ open: true, kind: 'unshield', spendable: 10_000_000n, evm: EVM })
-    fireEvent.click(screen.getByRole('button', { name: /Max/ }))
+    fireEvent.click(screen.getByRole('button', { name: /choose a portion/ }))
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Maximum' }))
     expect(screen.getByLabelText('Unshield amount')).toHaveValue('5.832098')
   })
 
