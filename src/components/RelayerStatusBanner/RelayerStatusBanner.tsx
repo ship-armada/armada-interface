@@ -1,10 +1,18 @@
 // ABOUTME: RelayerStatusBanner — surfaced inside relayer-mediated modals when the relayer is unavailable.
 // ABOUTME: Spends are blocked (no wallet-submit — it would deanonymize them); shield can still proceed direct.
 
+import { useEffect, useState } from 'react'
 import { Loader2 } from 'lucide-react'
 import { Button } from '@/design'
 import { useRelayerHealth } from '@/hooks/useRelayerHealth'
+import { useDelayedFlag } from '@/hooks/useDelayedFlag'
 import styles from './RelayerStatusBanner.module.css'
+
+/**
+ * How long a relayer check runs before the banner says so. Most /health replies land sooner, so the check a modal starts
+ * on open shows nothing instead of flashing "Looking for an available relayer…" for a moment.
+ */
+export const CHECKING_NOTICE_DELAY_MS = 750
 
 export interface RelayerStatusBannerProps {
   /** Match the parent modal's open state so the query pauses while closed. */
@@ -52,12 +60,20 @@ export function RelayerStatusBanner({
 }: RelayerStatusBannerProps) {
   const { isUnreachable, isIndexerStalled, isConfigured, isChecking, refetch } =
     useRelayerHealth({ enabled: isOpen })
+  // A check the user asked for ("Check again") says so at once; one the modal started waits CHECKING_NOTICE_DELAY_MS.
+  const [recheckRequested, setRecheckRequested] = useState(false)
+  useEffect(() => {
+    if (!isChecking) setRecheckRequested(false)
+  }, [isChecking])
+  const checkingNoticeDue = useDelayedFlag(isChecking, CHECKING_NOTICE_DELAY_MS) || recheckRequested
 
   // Resolving — a probe is in flight with no conclusive result yet (initial open, or a "Check
-  // again" refetch after an outage). Shown BEFORE the unavailable branch so the banner never blanks
-  // mid-check (which reads as "resolved") — see useRelayerHealth.isChecking. No retry button: a
-  // check is already running.
+  // again" refetch after an outage). Handled BEFORE the unavailable branch so the banner never shows a
+  // stale result mid-check — see useRelayerHealth.isChecking. Until the notice is due it renders nothing
+  // (a quick check leaves no trace); after that, the neutral "Looking…" line. No retry button: a check
+  // is already running.
   if (showAvailability && isChecking) {
+    if (!checkingNoticeDue) return null
     return (
       <div className={styles.root} role="status" aria-live="polite">
         <div className={styles.checking}>
@@ -88,7 +104,10 @@ export function RelayerStatusBanner({
             label="Check again"
             showIcon={false}
             className={styles.action}
-            onClick={() => void refetch()}
+            onClick={() => {
+              setRecheckRequested(true)
+              void refetch()
+            }}
           />
         ) : null}
       </div>

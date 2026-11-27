@@ -1,9 +1,9 @@
-// ABOUTME: Tests for RelayerStatusBanner — reachability-gated availability notice + xchain delivery advisory.
+// ABOUTME: Tests for RelayerStatusBanner — reachability-gated availability notice (a quick check shows nothing) + xchain advisory.
 // ABOUTME: Mocks useRelayerHealth to drive healthy / unreachable / indexer-stalled / not-configured states.
 
-import { describe, it, expect, vi, beforeEach } from 'vitest'
-import { render, screen, fireEvent } from '@testing-library/react'
-import { RelayerStatusBanner } from './RelayerStatusBanner'
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
+import { act, render, screen, fireEvent } from '@testing-library/react'
+import { CHECKING_NOTICE_DELAY_MS, RelayerStatusBanner } from './RelayerStatusBanner'
 import { useRelayerHealth } from '@/hooks/useRelayerHealth'
 import type { RelayerHealthResponse, RelayerHealthStatus } from '@/lib/relayer'
 
@@ -53,15 +53,30 @@ describe('<RelayerStatusBanner>', () => {
     expect(container.firstChild).toBeNull()
   })
 
-  it('shows a neutral "Looking for a relayer…" state (no button) while a probe is in flight', () => {
-    // isChecking wins over the unavailable branch so the banner never blanks mid-check (which would
-    // read as "resolved") — covers both the initial open and a post-"Check again" refetch.
-    mockUseRelayerHealth.mockReturnValue(health({ isChecking: true, isUnreachable: true, data: undefined }))
-    const { container } = render(<RelayerStatusBanner isOpen />)
-    expect(screen.getByRole('status').textContent).toMatch(/looking for an available relayer/i)
-    // A spinner accompanies the message (aria-hidden svg from lucide's Loader2).
-    expect(container.querySelector('svg')).toBeInTheDocument()
-    expect(screen.queryByRole('button')).toBeNull()
+  describe('while a probe is in flight', () => {
+    beforeEach(() => vi.useFakeTimers())
+    afterEach(() => vi.useRealTimers())
+
+    it('shows nothing for a quick check — not even a cached "unreachable" — then a neutral "Looking…" (no button) once it runs long', () => {
+      // isChecking wins over the unavailable branch, so a stale error never shows mid-check.
+      mockUseRelayerHealth.mockReturnValue(health({ isChecking: true, isUnreachable: true, data: undefined }))
+      const { container } = render(<RelayerStatusBanner isOpen />)
+      expect(screen.queryByRole('status')).toBeNull()
+      act(() => vi.advanceTimersByTime(CHECKING_NOTICE_DELAY_MS))
+      expect(screen.getByRole('status').textContent).toMatch(/looking for an available relayer/i)
+      // A spinner accompanies the message (aria-hidden svg from lucide's Loader2).
+      expect(container.querySelector('svg')).toBeInTheDocument()
+      expect(screen.queryByRole('button')).toBeNull()
+    })
+
+    it('says "Looking…" at once for a check the user asked for ("Check again")', () => {
+      mockUseRelayerHealth.mockReturnValue(health({ isUnreachable: true, data: undefined }))
+      const { rerender } = render(<RelayerStatusBanner isOpen />)
+      fireEvent.click(screen.getByRole('button', { name: /Check again/i }))
+      mockUseRelayerHealth.mockReturnValue(health({ isChecking: true, isUnreachable: true, data: undefined }))
+      rerender(<RelayerStatusBanner isOpen />)
+      expect(screen.getByRole('status').textContent).toMatch(/looking for an available relayer/i)
+    })
   })
 
   it('blocks a spend and offers "Check again" when the relayer is configured but unreachable', () => {
