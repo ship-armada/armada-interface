@@ -3,6 +3,7 @@
 
 import { describe, it, expect, vi } from 'vitest'
 import { render, screen, fireEvent } from '@testing-library/react'
+import { SPEND_BALANCE_NOTE } from '@/components/deposit/spendBalance'
 import { SendInputStep, type SendInputStepProps } from './SendInputStep'
 import type { DisplayFees } from '@/lib/fees/displayFees'
 
@@ -37,6 +38,8 @@ function setup(extras?: Partial<SendInputStepProps>) {
     gasChainId: extras?.gasChainId ?? 31337,
     onBack: extras?.onBack ?? vi.fn(),
     onContinue: extras?.onContinue ?? vi.fn(),
+    balanceState: extras?.balanceState,
+    onSignIn: extras?.onSignIn,
   }
   render(<SendInputStep {...props} />)
   return props
@@ -91,4 +94,18 @@ describe('<SendInputStep>', () => {
     expect(screen.getByLabelText('Send amount')).toHaveFocus()
   })
 
+
+  it.each(['loading', 'locked'] as const)('with the balance %s: a note instead of 0, no over-max error, and the button says why', (balanceState) => {
+    const props = setup({ amountStr: '3', max: 0n, maxInput: 0n, balanceState, onSignIn: vi.fn() })
+    expect(screen.getByText(SPEND_BALANCE_NOTE[balanceState])).toBeInTheDocument()
+    expect(screen.queryByRole('alert', { hidden: true })).toBeNull()
+    if (balanceState === 'loading') {
+      expect(screen.getByRole('button', { name: 'Loading balance…' })).toHaveAttribute('aria-disabled', 'true')
+    } else {
+      // Locked: signs in and stays on the step — Review comes once the real balance is known.
+      fireEvent.click(screen.getByRole('button', { name: 'Sign in to continue' }))
+      expect(props.onSignIn).toHaveBeenCalledTimes(1)
+      expect(props.onContinue).not.toHaveBeenCalled()
+    }
+  })
 })

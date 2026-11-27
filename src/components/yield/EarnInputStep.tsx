@@ -23,6 +23,7 @@ import { EarnYearlyYield } from './EarnYearlyYield/EarnYearlyYield'
 import type { YieldRate } from '@/hooks/useYieldRate'
 import { useAmountEntryMode } from '@/hooks/useAmountEntryMode'
 import { hasActiveAmount } from '@/utils/amountInput'
+import { SPEND_BALANCE_NOTE, amountStepCta, type SpendBalanceState } from '@/components/deposit/spendBalance'
 import styles from './EarnInputStep.module.css'
 
 export type EarnTab = 'add' | 'withdraw'
@@ -70,8 +71,12 @@ export interface EarnInputStepProps {
    * a 20–30s proof that would inevitably revert.
    */
   continueBlockedReason?: string | null
+  /** Whether the tab's balance (USDC to add, shares to withdraw) is known yet (`deposit/spendBalance`). */
+  balanceState?: SpendBalanceState
   onCancel: () => void
   onContinue: () => void
+  /** Locked: the button signs in and stays on this step. */
+  onSignIn?: () => void
   /** Ref onto the amount input so the footer's incomplete-CTA nudge can focus the field. */
   inputRef?: Ref<HTMLInputElement>
   /** Called when the disabled "Input amount" CTA is tapped — focuses the amount field alongside the shake. */
@@ -115,6 +120,7 @@ export function EarnInputStepContent({
   gaslessMode = true,
   rate,
   continueBlockedReason,
+  balanceState = 'known',
   inputRef,
   shaking = false,
   onShakeAnimationEnd,
@@ -137,6 +143,7 @@ export function EarnInputStepContent({
   | 'gaslessMode'
   | 'rate'
   | 'continueBlockedReason'
+  | 'balanceState'
   | 'inputRef'
   | 'shaking'
   | 'onShakeAnimationEnd'
@@ -148,7 +155,9 @@ export function EarnInputStepContent({
   // doesn't show.
   const showGasNotice = !gaslessMode && gasWarning.show
   const { value: amount, error: parseError } = parseUsdcInput(amountStr)
-  const tooMuch = amount > maxInput
+  // An unknown balance (locked / first sync) is no limit to check against yet, nor a fee shortfall.
+  const balanceKnown = balanceState === 'known'
+  const tooMuch = balanceKnown && amount > maxInput
   const amountError =
     usdcInputErrorMessage(parseError)
     // A vault deposit charges its fee on top; a withdrawal's fee is taken from the redeemed proceeds.
@@ -158,7 +167,7 @@ export function EarnInputStepContent({
   // Surface the withdraw fee-shortfall pre-flight block through the same amount-field tooltip as the
   // amount errors. An active amount error takes precedence (immediate feedback on what's being typed);
   // once the amount is otherwise valid the standing shortfall shows.
-  const fieldError = amountError ?? continueBlockedReason ?? undefined
+  const fieldError = amountError ?? (balanceKnown ? continueBlockedReason : null) ?? undefined
 
   const question =
     tab === 'add' ? 'Add USDC to the shielded vault' : 'Withdraw USDC from the shielded vault'
@@ -207,6 +216,7 @@ export function EarnInputStepContent({
         amount={amountStr}
         onAmountChange={onAmountChange}
         balance={formatUsdcPlain(max)}
+        balanceNote={balanceKnown ? undefined : SPEND_BALANCE_NOTE[balanceState]}
         pendingBalance={pending !== undefined && pending > 0n ? formatUsdcPlain(pending) : undefined}
           arrivingBalance={arriving !== undefined && arriving > 0n ? formatUsdcPlain(arriving) : undefined}
         displayFees={displayFees}
@@ -245,24 +255,29 @@ export function EarnInputStepFooter({
   amountStr,
   maxInput,
   continueBlockedReason,
+  balanceState = 'known',
   onCancel,
   onContinue,
+  onSignIn,
   onIncompleteContinue,
 }: Pick<
   EarnInputStepProps,
   | 'amountStr'
   | 'maxInput'
   | 'continueBlockedReason'
+  | 'balanceState'
   | 'onCancel'
   | 'onContinue'
+  | 'onSignIn'
   | 'onIncompleteContinue'
 >) {
   const keypad = useAmountEntryMode() === 'keypad'
   const { value: amount, error: parseError } = parseUsdcInput(amountStr)
   const tooMuch = amount > maxInput
   // "0." is a valid in-progress input but parses to 0, and a zero-value unshield is rejected by the pool (#112).
-  const canReview =
-    hasActiveAmount(amountStr) && amount > 0n && !tooMuch && !parseError && !continueBlockedReason
+  const hasAmount = hasActiveAmount(amountStr) && amount > 0n && !parseError
+  const canReview = hasAmount && !tooMuch && !continueBlockedReason
+  const cta = amountStepCta(balanceState, canReview, hasAmount)
 
   return (
     <div className={[flowButtonRow.buttonRow, modalActionRowEnter, keypad && flowButtonRow.buttonRowKeypad].filter(Boolean).join(' ')}>
@@ -278,10 +293,10 @@ export function EarnInputStepFooter({
       <Button
         variant="primary"
         size="lg"
-        label={canReview ? 'Review' : 'Input amount'}
+        label={cta.label}
         showIcon={false}
-        disabled={!canReview}
-        onClick={onContinue}
+        disabled={!cta.enabled}
+        onClick={cta.signIn ? onSignIn : onContinue}
         // Tapping the incomplete CTA nudges (shake the amount card) + focuses the field — the modal
         // owns useNudgeShake and folds nudge() into onIncompleteContinue.
         onDisabledClick={() => onIncompleteContinue?.()}

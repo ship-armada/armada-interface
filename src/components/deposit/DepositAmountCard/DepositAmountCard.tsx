@@ -86,6 +86,9 @@ export interface DepositAmountCardProps {
   amount: string
   onAmountChange: (value: string) => void
   balance?: string
+  /** Shown instead of the balance figure when the balance isn't known yet (`deposit/spendBalance`: locked, or the first sync
+   *  running); the portion menu is off then, since there's nothing to take a share of. */
+  balanceNote?: string
   /** Not-yet-spendable ("pending") amount, pre-formatted. Shown as a "· X pending" suffix on the
    *  balance row when set — notes still inside the finality buffer, excluded from `balance`/Max. */
   pendingBalance?: string
@@ -161,6 +164,7 @@ export function DepositAmountCard({
   amount,
   onAmountChange,
   balance = '0.00',
+  balanceNote,
   pendingBalance,
   arrivingBalance,
   displayFees,
@@ -394,9 +398,13 @@ export function DepositAmountCard({
     <>
       {balanceMark}
       <span className={[styles.balanceText, hasError && styles.balanceTextError].filter(Boolean).join(' ')}>
-        {balance}
-        {pendingBalance ? ` · ${pendingBalance} pending` : ''}
-        {arrivingBalance ? ` · ${arrivingBalance} arriving` : ''}
+        {balanceNote ?? (
+          <>
+            {balance}
+            {pendingBalance ? ` · ${pendingBalance} pending` : ''}
+            {arrivingBalance ? ` · ${arrivingBalance} arriving` : ''}
+          </>
+        )}
       </span>
     </>
   )
@@ -538,7 +546,7 @@ export function DepositAmountCard({
 
       <div className={[styles.bottomRow, chainSlot && styles.bottomRowSplit].filter(Boolean).join(' ')}>
         <div className={styles.balanceControls}>
-          {maxInput !== undefined || onMax ? (
+          {balanceNote === undefined && (maxInput !== undefined || onMax) ? (
             <BalancePercentMenu
               className={styles.balanceButton}
               label={`Balance ${balance} USDC, choose a portion`}

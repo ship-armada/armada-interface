@@ -13,6 +13,7 @@ import { useGasBalanceWarning } from '@/hooks/useGasBalanceWarning'
 import { formatUsdcPlain, overMaxAmountMessage, parseUsdcInput, usdcInputErrorMessage } from '@/lib/format'
 import { useAmountEntryMode } from '@/hooks/useAmountEntryMode'
 import { hasActiveAmount } from '@/utils/amountInput'
+import { SPEND_BALANCE_NOTE, amountStepCta, type SpendBalanceState } from '@/components/deposit/spendBalance'
 import type { SendFlowVariant } from './SendRecipientStep'
 import styles from './SendInputStep.module.css'
 
@@ -43,8 +44,12 @@ export interface SendInputStepProps {
    * so this is always true here.
    */
   gaslessMode?: boolean
+  /** Whether the shielded balance is known yet (`deposit/spendBalance`); locked or loading, the step shows a note, not 0. */
+  balanceState?: SpendBalanceState
   onBack: () => void
   onContinue: () => void
+  /** Locked: the button signs in and stays on this step. */
+  onSignIn?: () => void
   /** Ref onto the amount input so the footer's incomplete-CTA nudge can focus the field. */
   inputRef?: Ref<HTMLInputElement>
   /** Called when the disabled "Input amount" CTA is tapped — focuses the amount field alongside the shake. */
@@ -70,6 +75,7 @@ export function SendInputStepContent({
   feeUnavailable = false,
   gasChainId,
   gaslessMode = true,
+  balanceState = 'known',
   inputRef,
   shaking = false,
   onShakeAnimationEnd,
@@ -89,6 +95,7 @@ export function SendInputStepContent({
   | 'feeUnavailable'
   | 'gasChainId'
   | 'gaslessMode'
+  | 'balanceState'
   | 'inputRef'
   | 'shaking'
   | 'onShakeAnimationEnd'
@@ -100,7 +107,8 @@ export function SendInputStepContent({
   // kinds are relayer-submitted with no wallet fallback (#23), so SendModal always passes
   // `gaslessMode` true and the notice doesn't show.
   const showGasNotice = !gaslessMode && gasWarning.show
-  const tooMuch = amount > maxInput
+  // An unknown balance (locked / first sync) is no limit to check against yet.
+  const tooMuch = balanceState === 'known' && amount > maxInput
   // Every Send kind (private transfer, unshield) draws its fee from the same balance as the amount.
   const amountError = usdcInputErrorMessage(parseError)
     ?? (tooMuch ? overMaxAmountMessage({ verb: 'send', maxInput, feeOnTop: true }) : undefined)
@@ -119,6 +127,7 @@ export function SendInputStepContent({
           amount={amountStr}
           onAmountChange={onAmountChange}
           balance={formatUsdcPlain(max)}
+          balanceNote={balanceState === 'known' ? undefined : SPEND_BALANCE_NOTE[balanceState]}
           pendingBalance={pending !== undefined && pending > 0n ? formatUsdcPlain(pending) : undefined}
           arrivingBalance={arriving !== undefined && arriving > 0n ? formatUsdcPlain(arriving) : undefined}
           displayFees={displayFees}
@@ -150,18 +159,22 @@ export function SendInputStepContent({
 export function SendInputStepFooter({
   amountStr,
   maxInput,
+  balanceState = 'known',
   onBack,
   onContinue,
+  onSignIn,
   onIncompleteContinue,
 }: Pick<
   SendInputStepProps,
-  'amountStr' | 'maxInput' | 'onBack' | 'onContinue' | 'onIncompleteContinue'
+  'amountStr' | 'maxInput' | 'balanceState' | 'onBack' | 'onContinue' | 'onSignIn' | 'onIncompleteContinue'
 >) {
   const keypad = useAmountEntryMode() === 'keypad'
   const { value: amount, error: parseError } = parseUsdcInput(amountStr)
   const tooMuch = amount > maxInput
   // "0." is a valid in-progress input but parses to 0, and a zero-value unshield is rejected by the pool (#112).
-  const canReview = hasActiveAmount(amountStr) && amount > 0n && !tooMuch && !parseError
+  const hasAmount = hasActiveAmount(amountStr) && amount > 0n && !parseError
+  const canReview = hasAmount && !tooMuch
+  const cta = amountStepCta(balanceState, canReview, hasAmount)
 
   return (
     <div className={[flowButtonRow.buttonRow, modalActionRowEnter, keypad && flowButtonRow.buttonRowKeypad].filter(Boolean).join(' ')}>
@@ -177,10 +190,10 @@ export function SendInputStepFooter({
       <Button
         variant="primary"
         size="lg"
-        label={canReview ? 'Review' : 'Input amount'}
+        label={cta.label}
         showIcon={false}
-        disabled={!canReview}
-        onClick={onContinue}
+        disabled={!cta.enabled}
+        onClick={cta.signIn ? onSignIn : onContinue}
         // Tapping the incomplete CTA nudges (shake the amount card) + focuses the field — the modal
         // owns useNudgeShake and folds nudge() into onIncompleteContinue.
         onDisabledClick={() => onIncompleteContinue?.()}
