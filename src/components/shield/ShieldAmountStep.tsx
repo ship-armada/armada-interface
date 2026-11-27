@@ -12,7 +12,6 @@ import { formatUsdcPlain, overMaxAmountMessage, parseUsdcInput, usdcInputErrorMe
 import { useGasBalanceWarning } from '@/hooks/useGasBalanceWarning'
 import { useAmountEntryMode } from '@/hooks/useAmountEntryMode'
 import { hasActiveAmount } from '@/utils/amountInput'
-import { SPEND_BALANCE_NOTE, amountStepCta, type SpendBalanceState } from '@/components/deposit/spendBalance'
 import styles from './ShieldAmountStep.module.css'
 
 export type ShieldTab = 'shield' | 'unshield'
@@ -32,8 +31,6 @@ interface ShieldAmountStepContentProps {
   onAmountChange: (next: string) => void
   /** Formatted spendable balance shown on the card's balance row. */
   balance: string
-  /** Unshield only: whether the shielded balance is known yet (`deposit/spendBalance`); the Shield tab stays `known`. */
-  balanceState?: SpendBalanceState
   /** Not-yet-spendable ("pending") shielded USDC (unshield only). */
   pendingBalance?: string
   /** Shielded USDC on its way back — an in-flight spend's change or an unscanned shield (unshield only, 3B). */
@@ -77,7 +74,6 @@ export function ShieldAmountStepContent({
   amountStr,
   onAmountChange,
   balance,
-  balanceState = 'known',
   pendingBalance,
   arrivingBalance,
   maxInput,
@@ -105,8 +101,7 @@ export function ShieldAmountStepContent({
   const amountAriaLabel = isShield ? 'Shield amount' : 'Unshield amount'
 
   const { value: amount, error: parseError } = parseUsdcInput(amountStr)
-  // An unknown balance (locked / first sync) is no limit to check against yet.
-  const tooMuch = balanceState === 'known' && amount > maxInput
+  const tooMuch = amount > maxInput
   const tooSmall = minAmount > 0n && amount > 0n && amount <= minAmount
   const errorMessage =
     usdcInputErrorMessage(parseError) ??
@@ -152,7 +147,6 @@ export function ShieldAmountStepContent({
         amount={amountStr}
         onAmountChange={onAmountChange}
         balance={balance}
-        balanceNote={balanceState === 'known' ? undefined : SPEND_BALANCE_NOTE[balanceState]}
         pendingBalance={pendingBalance}
         arrivingBalance={arrivingBalance}
         displayFees={displayFees}
@@ -187,12 +181,8 @@ interface ShieldAmountStepFooterProps {
   maxInput: bigint
   /** Minimum valid amount (shield's relayer-fee floor); 0n for unshield. */
   minAmount: bigint
-  /** Unshield only: whether the shielded balance is known yet (`deposit/spendBalance`). */
-  balanceState?: SpendBalanceState
   onCancel: () => void
   onContinue: () => void
-  /** Locked (Unshield tab): the button signs in and stays on this step. */
-  onSignIn?: () => void
   /** Called when the disabled "Input amount" CTA is tapped — focuses the amount field alongside the shake. */
   onIncompleteContinue?: () => void
 }
@@ -201,18 +191,15 @@ export function ShieldAmountStepFooter({
   amountStr,
   maxInput,
   minAmount,
-  balanceState = 'known',
   onCancel,
   onContinue,
-  onSignIn,
   onIncompleteContinue,
 }: ShieldAmountStepFooterProps) {
   const keypad = useAmountEntryMode() === 'keypad'
   const { value: amount, error: parseError } = parseUsdcInput(amountStr)
-  const tooMuch = balanceState === 'known' && amount > maxInput
+  const tooMuch = amount > maxInput
   const tooSmall = minAmount > 0n && amount > 0n && amount <= minAmount
   const canReview = hasActiveAmount(amountStr) && !tooMuch && !tooSmall && !parseError
-  const cta = amountStepCta(balanceState, canReview, hasActiveAmount(amountStr) && amount > 0n && !parseError)
 
   return (
     <div className={[flowButtonRow.buttonRow, modalActionRowEnter, keypad && flowButtonRow.buttonRowKeypad].filter(Boolean).join(' ')}>
@@ -220,10 +207,10 @@ export function ShieldAmountStepFooter({
       <Button
         variant="primary"
         size="lg"
-        label={cta.label}
+        label={canReview ? 'Review' : 'Input amount'}
         showIcon={false}
-        disabled={!cta.enabled}
-        onClick={cta.signIn ? onSignIn : onContinue}
+        disabled={!canReview}
+        onClick={onContinue}
         // Tapping the incomplete CTA nudges (shake the amount card) + focuses the field — the modal
         // owns useNudgeShake and folds nudge() into onIncompleteContinue.
         onDisabledClick={() => onIncompleteContinue?.()}

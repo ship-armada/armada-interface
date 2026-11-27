@@ -16,8 +16,7 @@ import {
 } from '@/state/wallet'
 import { useTx } from '@/hooks/useTx'
 import { useMergeNotes } from '@/hooks/useMergeNotes'
-import { useContinueWithWallet, useOpenActionModal } from '@/hooks/useOpenActionModal'
-import { spendBalanceState } from '@/components/deposit/spendBalance'
+import { useContinueWithWallet } from '@/hooks/useOpenActionModal'
 import { useAmountEntryMode } from '@/hooks/useAmountEntryMode'
 import { useSpendCheck } from '@/hooks/useSpendCheck'
 import type { BlockedSpend } from '@/lib/shielded/merge-intent'
@@ -94,7 +93,6 @@ export function SendModal() {
   // The user's own shielded (Armada) address — rendered as the review/complete summary's
   // "From your shielded account" row. Optional; the row is omitted when locked/absent.
   const shieldedWallet = useAtomValue(shieldedWalletAtom)
-  const openActionModal = useOpenActionModal()
 
   // Form state
   const hubChainId = getNetworkConfig().hub.chainId
@@ -162,8 +160,6 @@ export function SendModal() {
   // DEV: debug-only forced outcome (null in production / debug off) — threaded into submit meta.
   const forcedOutcome = useAtomValue(devForceOutcomeAtom)
   const max = shieldedUsdcSpendable ?? 0n
-  // Locked or before the first sync the balance is unknown: the amount step says so rather than treating it as 0.
-  const balanceState = spendBalanceState(shieldedWallet.status === 'unlocked', shieldedUsdcSpendable)
   const pendingUsdc = (shieldedUsdc ?? 0n) - max
   // On its way back — an in-flight spend's change, an unscanned shield (3B): in the headline already, not spendable yet.
   const arrivingUsdc = useAtomValue(balanceProjectionAtom).usdc
@@ -579,7 +575,6 @@ export function SendModal() {
             onAmountChange={setAmountStr}
             max={max}
             maxInput={sendMax}
-            balanceState={balanceState}
             pending={pendingUsdc}
             arriving={arrivingUsdc}
             displayFees={displayFees}
@@ -603,10 +598,8 @@ export function SendModal() {
           <SendInputStepFooter
             amountStr={amountStr}
             maxInput={sendMax}
-            balanceState={balanceState}
             onBack={() => setStep('recipient')}
             onContinue={continueToReview}
-            onSignIn={() => openActionModal()}
             onIncompleteContinue={nudgeIncomplete}
           />
         </>

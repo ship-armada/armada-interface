@@ -4,7 +4,6 @@
 import { describe, it, expect, vi } from 'vitest'
 import { render, screen, fireEvent } from '@testing-library/react'
 import { EarnInputStep, type EarnTab } from './EarnInputStep'
-import { SPEND_BALANCE_NOTE, type SpendBalanceState } from '@/components/deposit/spendBalance'
 import type { YieldRate } from '@/hooks/useYieldRate'
 import type { DisplayFees } from '@/lib/fees/displayFees'
 
@@ -31,8 +30,6 @@ function setup(extras?: {
   amountStr?: string
   max?: bigint
   rate?: YieldRate | null
-  balanceState?: SpendBalanceState
-  onSignIn?: () => void
 }) {
   const max = extras?.max ?? 5_000_000n
   const props = {
@@ -48,8 +45,6 @@ function setup(extras?: {
     rate: extras?.rate ?? null as YieldRate | null,
     onCancel: vi.fn(),
     onContinue: vi.fn(),
-    balanceState: extras?.balanceState,
-    onSignIn: extras?.onSignIn,
   }
   render(<EarnInputStep {...props} />)
   return props
@@ -194,14 +189,5 @@ describe('<EarnInputStep>', () => {
     fireEvent.click(cta)
     expect(props.onContinue).not.toHaveBeenCalled()
     expect(screen.getByLabelText('Shielded vault deposit amount')).toHaveFocus()
-  })
-
-  it('locked: a note instead of 0, and the button signs in without an over-max error (parity with Send)', () => {
-    const props = setup({ amountStr: '3', max: 0n, balanceState: 'locked', onSignIn: vi.fn() })
-    expect(screen.getByText(SPEND_BALANCE_NOTE.locked)).toBeInTheDocument()
-    expect(screen.queryByRole('alert', { hidden: true })).toBeNull()
-    fireEvent.click(screen.getByRole('button', { name: 'Sign in to continue' }))
-    expect(props.onSignIn).toHaveBeenCalledTimes(1)
-    expect(props.onContinue).not.toHaveBeenCalled()
   })
 })

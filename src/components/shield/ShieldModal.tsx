@@ -4,12 +4,11 @@
 import { useEffect, useRef, useState } from 'react'
 import { useAtom, useAtomValue } from 'jotai'
 import { balanceProjectionAtom } from '@/state/balanceProjection'
-import { shieldedUsdcSpendableAtom, shieldedWalletAtom, usdcBalancesAtom } from '@/state/wallet'
+import { usdcBalancesAtom } from '@/state/wallet'
 import { openModalAtom, repeatIntentAtom } from '@/state/ui'
 import { useShieldFlow } from '@/hooks/useShieldFlow'
 import { useUnshieldFlow } from '@/hooks/useUnshieldFlow'
-import { useContinueWithWallet, useOpenActionModal } from '@/hooks/useOpenActionModal'
-import { spendBalanceState } from '@/components/deposit/spendBalance'
+import { useContinueWithWallet } from '@/hooks/useOpenActionModal'
 import { RELAYER_CHECKING_REASON } from '@/hooks/useRelayerSubmitBlock'
 import { QUOTE_PENDING_REASON } from '@/lib/tx/submitQuote'
 import { getNetworkConfig } from '@/config/network'
@@ -70,11 +69,6 @@ export function ShieldModal() {
     ;(tab === 'shield' ? shieldFlow : unshieldFlow).onContinueToReview()
   }, isOpen)
   const arrivingUsdc = useAtomValue(balanceProjectionAtom).usdc
-  const openActionModal = useOpenActionModal()
-  // The Unshield tab spends the shielded balance: locked or before the first sync it's unknown, and the step says so.
-  const walletUnlocked = useAtomValue(shieldedWalletAtom).status === 'unlocked'
-  const shieldedUsdcSpendable = useAtomValue(shieldedUsdcSpendableAtom)
-  const unshieldBalanceState = spendBalanceState(walletUnlocked, shieldedUsdcSpendable)
   const usdcBalances = useAtomValue(usdcBalancesAtom)
   const chainBalanceLabels: Record<number, string> = {}
   for (const [id, raw] of Object.entries(usdcBalances)) {
@@ -211,7 +205,6 @@ export function ShieldModal() {
             amountStr={active.amountStr}
             onAmountChange={active.setAmountStr}
             balance={formatUsdcPlain(active.max)}
-            balanceState={isShield ? 'known' : unshieldBalanceState}
             pendingBalance={
               !isShield && unshieldFlow.pendingUsdc > 0n
                 ? formatUsdcPlain(unshieldFlow.pendingUsdc)
@@ -239,10 +232,8 @@ export function ShieldModal() {
             amountStr={active.amountStr}
             maxInput={active.inputMax}
             minAmount={isShield ? shieldFlow.minAmount : 0n}
-            balanceState={isShield ? 'known' : unshieldBalanceState}
             onCancel={close}
             onContinue={continueToReview}
-            onSignIn={() => openActionModal()}
             onIncompleteContinue={nudgeIncomplete}
           />
         </>

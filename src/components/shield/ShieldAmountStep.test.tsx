@@ -10,7 +10,6 @@ import {
   type ShieldTab,
 } from './ShieldAmountStep'
 import type { DisplayFees } from '@/lib/fees/displayFees'
-import { SPEND_BALANCE_NOTE } from '@/components/deposit/spendBalance'
 import type { FlowFeeBreakdown } from '@/components/ui/FeeBreakdownTooltip'
 
 vi.mock('@/hooks/useGasBalanceWarning', () => ({
@@ -179,43 +178,5 @@ describe('ShieldAmountStepContent — over-max error names the limit', () => {
   it('unshield: the fee is drawn from the same balance, so the copy says so', async () => {
     renderOverMax('unshield')
     expect(await screen.findByRole('alert')).toHaveTextContent('You can unshield up to 100 USDC — the fee is added on top')
-  })
-})
-
-describe('Unshield tab while the shielded balance is unknown (parity with Send / Earn)', () => {
-  it('loading: a note instead of 0 and a held button; locked: the button signs in', () => {
-    const onSignIn = vi.fn()
-    const onContinue = vi.fn()
-    const { unmount } = render(
-      <>
-        <ShieldAmountStepContent
-          tab="unshield"
-          onTabChange={vi.fn()}
-          chainId={31337}
-          onChainIdChange={vi.fn()}
-          amountStr="3"
-          onAmountChange={vi.fn()}
-          balance="0.00"
-          balanceState="loading"
-          maxInput={0n}
-          minAmount={0n}
-          displayFees={DISPLAY_FEES}
-          flowBreakdown={FLOW_BREAKDOWN}
-          gasChainId={31337}
-        />
-        <ShieldAmountStepFooter amountStr="3" maxInput={0n} minAmount={0n} balanceState="loading" onContinue={onContinue} onCancel={vi.fn()} />
-      </>,
-    )
-    expect(screen.getByText(SPEND_BALANCE_NOTE.loading)).toBeInTheDocument()
-    expect(screen.queryByRole('alert', { hidden: true })).toBeNull()
-    expect(screen.getByRole('button', { name: 'Loading balance…' })).toHaveAttribute('aria-disabled', 'true')
-    unmount()
-
-    render(
-      <ShieldAmountStepFooter amountStr="3" maxInput={0n} minAmount={0n} balanceState="locked" onContinue={onContinue} onSignIn={onSignIn} onCancel={vi.fn()} />,
-    )
-    fireEvent.click(screen.getByRole('button', { name: 'Sign in to continue' }))
-    expect(onSignIn).toHaveBeenCalledTimes(1)
-    expect(onContinue).not.toHaveBeenCalled()
   })
 })

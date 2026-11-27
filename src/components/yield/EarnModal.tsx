@@ -7,12 +7,11 @@ import { useAtom, useAtomValue } from 'jotai'
 import { balanceProjectionAtom } from '@/state/balanceProjection'
 import { openModalAtom, repeatIntentAtom, type ModalKind } from '@/state/ui'
 import { RelayerStatusBanner } from '@/components/RelayerStatusBanner'
-import { shieldedUsdcAtom, shieldedUsdcSpendableAtom, shieldedWalletAtom, yieldSharesAtom } from '@/state/wallet'
+import { shieldedUsdcAtom, shieldedUsdcSpendableAtom, yieldSharesAtom } from '@/state/wallet'
 import { useTx } from '@/hooks/useTx'
 import { useFees } from '@/hooks/useFees'
 import { useSpendableSyncGate } from '@/hooks/useSpendableSyncGate'
-import { useContinueWithWallet, useOpenActionModal } from '@/hooks/useOpenActionModal'
-import { spendBalanceState } from '@/components/deposit/spendBalance'
+import { useContinueWithWallet } from '@/hooks/useOpenActionModal'
 import { useAmountEntryMode } from '@/hooks/useAmountEntryMode'
 import { useRelayerSubmitBlock } from '@/hooks/useRelayerSubmitBlock'
 import { frozenApyRate, useYieldRate } from '@/hooks/useYieldRate'
@@ -91,8 +90,6 @@ export function EarnModal() {
   const shieldedUsdc = useAtomValue(shieldedUsdcAtom)
   const shieldedUsdcSpendable = useAtomValue(shieldedUsdcSpendableAtom)
   const yieldShares = useAtomValue(yieldSharesAtom)
-  const unlocked = useAtomValue(shieldedWalletAtom).status === 'unlocked'
-  const openActionModal = useOpenActionModal()
   const { rate: yieldRate, refresh: refreshYieldRate } = useYieldRate()
   // Earning balance (USDC) requires both shares + rate to compute.
   const earningUsdc =
@@ -100,8 +97,6 @@ export function EarnModal() {
   const spendableUsdc = shieldedUsdcSpendable ?? 0n
   const max = tab === 'add' ? spendableUsdc : earningUsdc ?? 0n
   // Pending only applies to the USDC deposit leg; the withdraw tab's max is share-derived (`inputMax`, below).
-  // Locked or before the first sync the tab's balance (USDC to add, shares to withdraw) is unknown: the amount step says so.
-  const balanceState = spendBalanceState(unlocked, tab === 'add' ? shieldedUsdcSpendable : yieldShares)
   const pendingUsdc = tab === 'add' ? (shieldedUsdc ?? 0n) - spendableUsdc : 0n
   // On its way back (3B): USDC (an in-flight spend's change, an unscanned shield) on the Add tab; on the Withdraw tab, a
   // vault withdrawal's change in shares, at the current rate.
@@ -491,7 +486,6 @@ export function EarnModal() {
             gaslessMode={true}
             rate={yieldRate}
             continueBlockedReason={withdrawFeeBlockedReason}
-            balanceState={balanceState}
             inputRef={amountInputRef}
             shaking={shaking}
             onShakeAnimationEnd={onShakeAnimationEnd}
@@ -500,10 +494,8 @@ export function EarnModal() {
             amountStr={amountStr}
             maxInput={inputMax}
             continueBlockedReason={withdrawFeeBlockedReason}
-            balanceState={balanceState}
             onCancel={close}
             onContinue={continueToReview}
-            onSignIn={() => openActionModal()}
             onIncompleteContinue={nudgeIncomplete}
           />
         </>
