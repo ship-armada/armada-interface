@@ -79,8 +79,8 @@ Reference fixture used in the examples (distinct, non-zero so any mis-sum is vis
   Unshield tab both build `unshield-*` records with one builder, `lib/tx/spendDraft.ts`).
 - **G-11 Balances are the real balance only.** The private balance shown anywhere is the SDK's scanned
   balance, plus — on the dashboard headline only — what in-flight transactions are known exactly to bring back
-  (G-12); until the scanned balance is known the balance spot shows a syncing state with no figure
-  (`dashboard/SyncCard`, `isInitialSyncGated` — including after the scan completes, until its balance is read) —
+  (G-12); until the scanned balance is known the balance card's figure slot shows a loading state with no figure
+  (`dashboard/BalanceCard` `syncing`, `isInitialSyncGated` — including after the scan completes, until its balance is read) —
   never a figure derived from local history. A locked wallet shows no private balance at all (neither cached nor
   derived).
 - **G-12 The headline shows the balance after a transaction from broadcast** (3B; `lib/tx/projectedBalance`,

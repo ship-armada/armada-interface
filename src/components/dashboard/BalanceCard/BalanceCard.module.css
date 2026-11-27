@@ -63,7 +63,7 @@
 }
 
 /* The card's content box — padding and layout. The surface (background, radius, entrance) is BalanceSpot's, which the balance
-   spot's faces (this card, locked or signed in, and SyncCard) share. */
+   spot's faces (this card, locked or signed in) share. */
 .card {
   width: 100%;
   height: auto;

@@ -141,7 +141,7 @@ export function Dashboard() {
   // until the user is back on the dashboard.
   const gated = isInitialSyncGated(shielded)
   // The vault position depends on yieldRate, which loads from a separate poll (useYieldRate) — later
-  // than the wallet scan the syncing card waits on. Only prime the promo-banner handoffs once BOTH the
+  // than the wallet scan the balance card's loader waits on. Only prime the promo-banner handoffs once BOTH the
   // gate has lifted and the vault data has loaded, so the established balance/vault values form the
   // baseline rather than a late 0 → real arrival that flashes a banner in and out.
   const vaultLoaded = yieldShares !== null && yieldRate !== null
@@ -289,7 +289,7 @@ export function Dashboard() {
       open={receiptId !== null}
       onClose={() => setReceiptId(null)}
       // "Send again" / "Shield again" / …: hand the prefill to the flow it repeats, which seeds its amount step. Not
-      // offered while the first sync runs — no flow opens until the balance is known.
+      // offered while the first sync runs, since the activity list (and so its receipts) waits for the balance.
       onRepeat={
         gated
           ? undefined

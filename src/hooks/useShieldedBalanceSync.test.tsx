@@ -118,8 +118,8 @@ describe('useShieldedBalanceSync — initial-load-only sync UI (flicker fix)', (
     expect(store.get(syncStateAtom)).toEqual({ status: 'complete', progress: 1 })
 
     // WHY (flicker fix): the 15s poll re-syncs and fires scan:started again on every tick. That MUST
-    // NOT revert syncStateAtom to 'syncing' — else SyncCard/SyncBanner replace the balance with
-    // the "Loading your private balance" block a couple times a second.
+    // NOT revert syncStateAtom to 'syncing' — else the balance card / SyncBanner replace the balance with
+    // the loading block a couple times a second.
     act(() => h.scanListener!({ status: 'syncing', progress: 0 }))
     expect(store.get(syncStateAtom)).toEqual({ status: 'complete', progress: 1 })
     act(() => h.scanListener!({ status: 'complete', progress: 1 }))

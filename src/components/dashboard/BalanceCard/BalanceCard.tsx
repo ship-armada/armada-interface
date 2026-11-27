@@ -1,5 +1,5 @@
 // ABOUTME: Private-USDC balance card — address (or, locked, Connect / Sign in + one note) + animated balance + action row + vault bar.
-// ABOUTME: While the first scan runs, the figure slot shows the loader (or the failure) instead of a separate sync card.
+// ABOUTME: While the first scan runs, the figure slot shows the loader (or the failure, with Try again) instead of a figure.
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties } from 'react'
 import {
   ArrowDownIcon,
@@ -572,7 +572,7 @@ function BalanceSyncSlot({
       <div className={styles.syncFail} role="alert">
         <p className={`armada-text-ui-body-lg ${styles.syncFailTitle}`}>Sync interrupted</p>
         <p className={`armada-text-ui-body-sm ${styles.syncFailBody}`}>
-          Your funds are safe on chain — we just couldn’t finish loading your private balance here. This is usually a
+          Your funds are safe on chain — we just couldn’t finish loading your shielded balance here. This is usually a
           temporary network problem.
         </p>
         <Button variant="primary" size="md" label="Try again" showIcon={false} onClick={onRetry} />
@@ -594,7 +594,7 @@ function BalanceSyncSlot({
   return (
     <>
       <span className={`armada-text-ui-label-md ${styles.label} ${styles.syncLabel}`} role="status" aria-live="polite">
-        Loading private balance
+        Loading shielded balance
       </span>
       <div className={styles.syncLoader} aria-hidden="true">
         <span className={styles.syncRing}>

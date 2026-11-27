@@ -78,11 +78,11 @@ export function useShieldedBalanceSync(): void {
     let unsubscribeScan: (() => void) | null = null
     let cancelled = false
 
-    // Drive the INITIAL-load syncing card/banner (`syncStateAtom`) off the SDK wallet's scan lifecycle:
+    // Drive the INITIAL-load sync display — the balance card's loader / SyncBanner (`syncStateAtom`) — off the SDK wallet's scan lifecycle:
     // scan:started → syncing, scan:progress → the running fraction, scan:complete → complete,
     // scan:error → failed. `syncStateAtom` tracks the initial load ONLY. After the first `complete`,
     // the 15s poll keeps syncing the chain in the background, but those routine scan:started/complete
-    // blips are ignored here — otherwise the full "Loading your private balance" UI (SyncCard /
+    // blips are ignored here — otherwise the full loading UI (the balance card's loader /
     // SyncBanner) would flicker to the progress display on every poll. A fresh unlock or a "Try Again"
     // retry re-runs this effect with `initialSyncComplete` reset, which re-arms the display.
     let initialSyncComplete = false
