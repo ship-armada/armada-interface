@@ -348,7 +348,7 @@ export function Dashboard() {
     <div className={styles.page}>
       <DashboardScrollTopFade enabled={!locked && showActivity} />
       <div className={styles.cardStack}>
-        <BalanceSpot face={face} showMark={false}>
+        <BalanceSpot face={face}>
           {face === 'sign-in' ? (
             <BalanceCard
               balance={0}
