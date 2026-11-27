@@ -25,6 +25,7 @@ import {
   vaultPositionExitDurationMs,
 } from './balanceRevealMotion'
 import { VaultPositionBar } from '@/components/dashboard/VaultPositionBar'
+import { useCopyToClipboard } from '@/hooks/useCopyToClipboard'
 import { useFineHover } from '@/hooks/useFineHover'
 import { useMobileLayout } from '@/hooks/useMobileLayout'
 import { formatUsdcAmount, truncateArmadaAddress } from '@/components/dashboard/dashboardFormat'
@@ -98,34 +99,6 @@ function fitBalanceFontSize(rowWidth: number, naturalTextWidth: number): number 
   return Math.max(BALANCE_MIN_FONT_SIZE_PX, scaled)
 }
 
-/** Copies during the tap, before any await can drop the browser's user-gesture permission. */
-function copyTextInGesture(text: string): boolean {
-  const area = document.createElement('textarea')
-  area.value = text
-  area.setAttribute('readonly', '')
-  area.setAttribute('aria-hidden', 'true')
-  area.setAttribute('inputmode', 'none')
-  area.style.position = 'fixed'
-  area.style.top = '0'
-  area.style.left = '0'
-  area.style.width = '1px'
-  area.style.height = '1px'
-  area.style.opacity = '0'
-  area.style.pointerEvents = 'none'
-  document.body.appendChild(area)
-  area.focus()
-  area.select()
-  area.setSelectionRange(0, area.value.length)
-  let copied = false
-  try {
-    copied = document.execCommand('copy')
-  } catch {
-    copied = false
-  }
-  area.remove()
-  return copied
-}
-
 export function BalanceCard({
   balance,
   balanceRollTrigger = 0,
@@ -173,8 +146,8 @@ export function BalanceCard({
   const [balanceFontSize, setBalanceFontSize] = useState(BALANCE_BASE_FONT_SIZE_PX)
   const [lockedWidth, setLockedWidth] = useState<number | null>(null)
   const [completedRollTrigger, setCompletedRollTrigger] = useState(0)
-  const [armadaAddressCopied, setArmadaAddressCopied] = useState(false)
-  const armadaAddressCopyTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
+  // In-tap copy first: some phones reject the async clipboard write, and waiting for that drops the tap's permission.
+  const { copied: armadaAddressCopied, copy: copyText } = useCopyToClipboard(2000, { inGesture: true })
   const showSync = syncing || syncFailed
   const [prevShowSync, setPrevShowSync] = useState(showSync)
   const [balanceArriving, setBalanceArriving] = useState(false)
@@ -195,33 +168,9 @@ export function BalanceCard({
     }
   }
 
-  useEffect(() => {
-    return () => {
-      if (armadaAddressCopyTimerRef.current) clearTimeout(armadaAddressCopyTimerRef.current)
-    }
-  }, [])
-
-  async function copyArmadaAddress() {
+  function copyArmadaAddress() {
     if (!armadaAddress) return
-    // Copy inside the tap. A phone often rejects clipboard.writeText, and waiting for that
-    // rejection also drops the gesture the fallback needs.
-    const copiedInGesture = copyTextInGesture(armadaAddress)
-    if (copiedInGesture) markAddressCopied()
-    try {
-      await navigator.clipboard.writeText(armadaAddress)
-      if (!copiedInGesture) markAddressCopied()
-    } catch {
-      if (!copiedInGesture) {
-        setArmadaAddressCopied(false)
-        if (armadaAddressCopyTimerRef.current) clearTimeout(armadaAddressCopyTimerRef.current)
-      }
-    }
-  }
-
-  function markAddressCopied() {
-    setArmadaAddressCopied(true)
-    if (armadaAddressCopyTimerRef.current) clearTimeout(armadaAddressCopyTimerRef.current)
-    armadaAddressCopyTimerRef.current = setTimeout(() => setArmadaAddressCopied(false), 2000)
+    void copyText(armadaAddress)
   }
 
   useEffect(() => {
@@ -452,7 +401,7 @@ export function BalanceCard({
                     ]
                       .filter(Boolean)
                       .join(' ')}
-                    onClick={() => void copyArmadaAddress()}
+                    onClick={copyArmadaAddress}
                     aria-label={
                       armadaAddressCopied
                         ? touchTip
