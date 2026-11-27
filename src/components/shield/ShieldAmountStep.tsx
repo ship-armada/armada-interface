@@ -35,7 +35,7 @@ interface ShieldAmountStepContentProps {
   pendingBalance?: string
   /** Shielded USDC on its way back — an in-flight spend's change or an unscanned shield (unshield only, 3B). */
   arrivingBalance?: string
-  /** Raw 6-decimal cap the amount input accepts (drives the % pills). */
+  /** Raw 6-decimal cap the amount input accepts (drives the balance portion menu). */
   maxInput: bigint
   /** Minimum valid amount (shield's relayer-fee floor); 0n for unshield. Drives the inline error. */
   minAmount: bigint

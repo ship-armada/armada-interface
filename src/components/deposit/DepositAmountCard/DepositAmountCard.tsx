@@ -263,7 +263,7 @@ export function DepositAmountCard({
     onAmountChange(nextAmount)
   }
 
-  // Percentage pills set the amount to a share of the full balance (mockup parity), capped at the
+  // The portion menu's 25 / 50 / 75% set the amount to a share of the full balance (mockup parity), capped at the
   // fee-aware `maxInput`. When `balanceRaw` isn't supplied (e.g. shield, where the cap equals the
   // balance) they fall back to a share of the cap. Integer bigint math keeps full 6-decimal precision.
   function applyPercent(percent: bigint) {

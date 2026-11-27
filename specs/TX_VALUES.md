@@ -29,7 +29,7 @@ Reference fixture used in the examples (distinct, non-zero so any mis-sum is vis
 
 | Key | Surface | Where |
 |---|---|---|
-| AMT | Amount step fee caption + breakdown tooltip + Max (+ a vault deposit's est. yearly yield line under the card) | `DepositAmountCard`, `FeeBreakdownTooltip`; per-flow hooks/modals; `EarnInputStep` |
+| AMT | Amount step fee caption + breakdown tooltip + Max (+ a vault deposit's est. yearly yield beside the balance) | `DepositAmountCard`, `FeeBreakdownTooltip`; per-flow hooks/modals; `EarnInputStep` |
 | REV | Review step | `ShieldReviewStep`, `SendReviewStep` → `TransferReviewSummary`, `EarnReviewSummary`, `ConsolidationSummary` |
 | CNF | Confirm / complete step | `ShieldCompleteStep`, `SendCompleteStep`, `EarnCompleteStep`, `MergeCompleteStep` |
 | ROW | Activity list row | `components/dashboard/txActivityAdapter.ts` (magnitude from `lib/fees/txFigures.ts::txHeadline`) |
@@ -66,7 +66,7 @@ Reference fixture used in the examples (distinct, non-zero so any mis-sum is vis
   figure — the CCTP fee of a cross-chain unshield, taken from the amount in transit — gets its own row,
   labelled as taken from the amount, and is not part of "Fees". The amount step's fee caption follows the same
   split: "+ $X FEE" for a fee charged on top, "incl. $X FEE" for one inside the figure typed (shields, a vault
-  withdrawal); network gas paid from the wallet stays "+".
+  withdrawal); network gas paid from the wallet stays "+"; a fee that resolves to zero reads "$0 FEE" (no breakdown ⓘ).
 - **G-8 List row = receipt headline [D1].** ROW shows the same number as RCPT's big numeral, signed by
   direction (+ in, − out). Formatting: ROW 0–2 dp, RCPT/REV/CNF full precision (2–6 dp).
 - **G-9 Non-settled receipts.** When a failed or cancelled record's first on-chain transaction never
@@ -246,7 +246,7 @@ Both entry flows — the Send modal's public path and the Unshield tab — must 
 | YD-4 | Estimated APY | frozen `meta.apyBps`; REC hides the row when the deposit left no change note | REV, CNF, RCPT, REC | – |
 | YD-5 | Row | `−A` [D1] | ROW | −10 |
 | YD-6 | Max | SDK `maxUnshieldAmount` | AMT | – |
-| YD-7 | Est. yearly yield | `≈ A × apy / 10_000` — simple interest at the live net rate (`apyBps`), shown "≈" with an ⓘ that it's today's rate and moves with the Aave market; omitted with no amount or rate, or a 0 rate (`lib/yield::projectedYearlyYield`) | AMT, REV | ≈ 0.42 at 4.20% |
+| YD-7 | Est. yearly yield | `≈ A × apy / 10_000` — simple interest at the live net rate (`apyBps`) — on Review shown "≈" with an ⓘ that it's today's rate and moves with the Aave market; on the amount step a compact two-decimal figure beside the balance (chart icon, tooltip "Est. yearly yield"); omitted with no amount or rate, or a 0 rate (`lib/yield::projectedYearlyYield`) | AMT, REV | ≈ 0.42 at 4.20% |
 
 - **Recovered:** `amount = |value| − broadcasterFee`; APY from the change note's self-metadata. A deposit that
   left no change note (every Max deposit, every fold-in) has nothing to carry it, so its recovered receipt hides
