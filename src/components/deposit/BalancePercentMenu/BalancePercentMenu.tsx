@@ -1,5 +1,5 @@
 // ABOUTME: Portion menu on the balance — 25%, 50%, 75%, and Max — opened by hover or tap.
-// ABOUTME: Pointer opens leave the amount field focused; choosing a portion applies it and closes.
+// ABOUTME: Pointer opens leave the amount field focused; keyboard opens hand focus back to the balance when the menu closes.
 import { useRef, useState, type ReactNode } from 'react'
 import {
   autoUpdate,
@@ -53,14 +53,20 @@ export function BalancePercentMenu({
   const mobile = useMobileLayout()
   const [open, setOpen] = useState(false)
   const [suspendFocus, setSuspendFocus] = useState(false)
+  // Opened from the keyboard (Enter / Space on the balance, a click with no pointer behind it): focus returns to the
+  // balance when the menu closes, rather than dropping to <body> with the item that held it.
+  const [openedByKeyboard, setOpenedByKeyboard] = useState(false)
   const [activeIndex, setActiveIndex] = useState<number | null>(null)
   const listRef = useRef<Array<HTMLButtonElement | null>>([])
   const placement = mobile ? 'top-start' : 'top'
 
   const { refs, floatingStyles, context } = useFloating({
     open,
-    onOpenChange: (next, _event, reason) => {
+    onOpenChange: (next, event, reason) => {
       setSuspendFocus(next && (reason === 'hover' || reason === 'safe-polygon'))
+      if (next) {
+        setOpenedByKeyboard(event instanceof KeyboardEvent || (event instanceof MouseEvent && event.detail === 0))
+      }
       setOpen(next)
     },
     placement,
@@ -129,7 +135,7 @@ export function BalancePercentMenu({
             context={context}
             modal={false}
             initialFocus={-1}
-            returnFocus={false}
+            returnFocus={openedByKeyboard}
             closeOnFocusOut={false}
             disabled={suspendFocus}
           >
