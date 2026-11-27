@@ -32,9 +32,8 @@ export interface ButtonProps {
   type?: 'button' | 'submit' | 'reset'
   /**
    * Optional icon rendered before the label. Mockup buttons are label-only or
-   * label + trailing arrow; armada-interface's "Connect Wallet" pill ships with a leading
-   * `LogIn` glyph to read as an entry-action button. Same design-system-deviation precedent as
-   * `WalletButton.disabled`.
+   * label + trailing arrow; armada-interface's "Wrong network" pill carries a leading warning
+   * glyph. Same design-system-deviation precedent as `WalletButton.disabled`.
    */
   leadingIcon?: ReactNode
 }

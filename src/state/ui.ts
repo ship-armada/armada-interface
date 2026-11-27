@@ -35,13 +35,13 @@ export const signInResumeAtom = atom<ActionModalKind | null>(null)
  *  with no wallet connected; `useOpenActionModal` carries on once it connects. */
 export const signInAwaitingConnectAtom = atom(false)
 
-/** Why the wallet last locked — shown on the sign-in card ("Locked after 15 minutes of inactivity"). Cleared on unlock. */
+/** Why the wallet last locked — shown under the locked balance card's Sign in button ("Locked after 15 minutes of inactivity"). Cleared on unlock. */
 export type LockReason = 'idle' | 'hidden' | 'manual'
 
 export const lockReasonAtom = atom<LockReason | null>(null)
 
-/** The sign-in attempt shown on the dashboard's sign-in card — shared so the card and `useOpenActionModal` drive one
- *  attempt (`useSignIn`). */
+/** The sign-in attempt the locked balance card shows (its button and the line under it) — shared so the card and
+ *  `useOpenActionModal` drive one attempt (`useSignIn`). */
 export interface SignInStatus {
   submitting: boolean
   error: string | null

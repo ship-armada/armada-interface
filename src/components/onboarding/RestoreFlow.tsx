@@ -18,7 +18,7 @@ export interface RestoreFlowProps {
   signerErrorReason?: NonDeterministicSignerErrorReason
   /** Called when a restore succeeds (the modal closes, continuing into any queued flow). */
   onUnlocked: () => void
-  /** Back to the dashboard's sign-in card ("Back to sign in", or "Try a different wallet" after disconnecting). */
+  /** Back to the dashboard ("Back to sign in", or "Try a different wallet" after disconnecting). */
   onClose: () => void
 }
 

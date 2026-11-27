@@ -1,5 +1,5 @@
-// ABOUTME: useOpenActionModal — the one way into a flow (deposit, send, request, earn…): connects the wallet when there's
-// ABOUTME: none, signs in when locked (useSignIn — the card's inline sign-in — resuming the flow after), opens it when signed in.
+// ABOUTME: useOpenActionModal — connects the wallet when there's none, signs in when locked (useSignIn), then opens the requested
+// ABOUTME: flow; plus useContinueWithWallet, which lets a flow browsed while locked sign in at Review / Create link and continue.
 
 import { useCallback, useEffect, useRef } from 'react'
 import { useAtom, useAtomValue, useSetAtom } from 'jotai'
@@ -11,8 +11,8 @@ import { useSignIn } from '@/hooks/useSignIn'
 
 /**
  * Returns `open(kind?)`. With a `kind`, it opens that flow — after connecting and/or signing in as needed (the flow is
- * queued in `signInResumeAtom`, which `useSignIn` opens on success). With no `kind` it just signs in (the dashboard's
- * sign-in card). While waiting for a wallet to connect it carries on once wagmi reports one — so connecting and signing
+ * queued in `signInResumeAtom`, which `useSignIn` opens on success). With no `kind` it just signs in (the locked balance
+ * card's button, the header's Connect wallet). While waiting for a wallet to connect it carries on once wagmi reports one — so connecting and signing
  * are one click; a wallet that reconnects on its own (page load) is never asked to sign.
  */
 export function useOpenActionModal() {

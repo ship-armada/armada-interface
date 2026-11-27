@@ -71,7 +71,7 @@ describe('useOpenActionModal', () => {
     expect(store.get(signInResumeAtom)).toBe('request')
   })
 
-  it("with no flow, just signs in (the sign-in card's button)", () => {
+  it("with no flow, just signs in (the locked card's button)", () => {
     isConnected = true
     const { store, result } = setup('locked')
     act(() => result.current())

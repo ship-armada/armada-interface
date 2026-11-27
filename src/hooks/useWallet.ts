@@ -40,7 +40,7 @@ export function useWallet(): UseWalletResult {
 
   // Ref so the toast deduplication survives StrictMode's double-fire and remembers across the
   // same address-change event. The effect below sets this when an account-switch fires; the
-  // setEvmAddress call later in the effect kicks off other UI changes (the dashboard's sign-in card renders),
+  // setEvmAddress call later in the effect kicks off other UI changes (the dashboard's locked balance card renders),
   // but we want the toast to fire exactly once per switch event.
   const lastSeenAddress = useRef<string | null>(null)
 
@@ -73,7 +73,7 @@ export function useWallet(): UseWalletResult {
         // Capture the active walletId BEFORE `lockWallet` clears the keyManager — we need it
         // to flip the wallet's status from 'unlocked' to 'locked' in the atom (see below). If
         // the read fails we still proceed with the lock; we just can't preserve the locked
-        // record in the atom (the atoms are cleared instead; the sign-in card shows either way and
+        // record in the atom (the atoms are cleared instead; the locked balance card shows either way and
         // signing in again re-derives the same identity — acceptable for the rare "we couldn't read
         // the walletId" branch).
         let lockedWalletId: string | null = null

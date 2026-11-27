@@ -1,4 +1,4 @@
-// ABOUTME: Tests for useSignIn — the dashboard card's inline sign-in: one shared attempt (submitting / error), the lock reason
+// ABOUTME: Tests for useSignIn — the locked balance card's sign-in: one shared attempt (submitting / error), the lock reason
 // ABOUTME: cleared and a queued flow opened on success, and an unsupported wallet sent to the restore modal's compatibility screen.
 
 import { describe, it, expect, vi, beforeEach } from 'vitest'

@@ -45,7 +45,7 @@ describe('<RestoreFlow> — signer incompatible', () => {
     expect(screen.getByLabelText('Backup file')).toBeInTheDocument()
   })
 
-  it('"Try a different wallet" disconnects and goes back to the sign-in card', () => {
+  it('"Try a different wallet" disconnects and goes back to the dashboard', () => {
     const { onClose } = renderWith({ initialView: 'signer-error' })
     fireEvent.click(screen.getByRole('button', { name: 'Try a different wallet' }))
     expect(mockDisconnect).toHaveBeenCalledTimes(1)
@@ -86,7 +86,7 @@ describe('<RestoreFlow> — restore', () => {
     await waitFor(() => expect(onUnlocked).toHaveBeenCalledTimes(1))
   })
 
-  it('"Back to sign in" goes back to the sign-in card', () => {
+  it('"Back to sign in" goes back to the dashboard', () => {
     const { onClose } = renderWith()
     fireEvent.click(screen.getByRole('button', { name: 'Back to sign in' }))
     expect(onClose).toHaveBeenCalledTimes(1)

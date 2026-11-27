@@ -90,7 +90,7 @@ export function useAutoLock() {
         timer = setTimeout(fire, 60_000)
         return
       }
-      // The sign-in card tells the user why ("Locked after N minutes of inactivity").
+      // The locked balance card tells the user why ("Locked after N minutes of inactivity").
       store.set(lockReasonAtom, 'idle')
       lockRef.current()
     }

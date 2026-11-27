@@ -1,5 +1,5 @@
 // ABOUTME: Reset wallet dialog — destructive double-confirm (typed acknowledgement + explicit button), then calls useShieldedWallet().reset().
-// ABOUTME: After a successful reset, the wallet atoms clear and the dashboard shows the sign-in card.
+// ABOUTME: After a successful reset, the wallet atoms clear and the dashboard shows the locked balance card (Connect / Sign in).
 
 import { useEffect, useState, type ChangeEvent } from 'react'
 import { AlertTriangle } from 'lucide-react'

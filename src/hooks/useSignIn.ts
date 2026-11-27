@@ -1,4 +1,4 @@
-// ABOUTME: useSignIn — the dashboard sign-in card's inline sign-in: one shared attempt (submitting / error in atoms), which on
+// ABOUTME: useSignIn — the locked balance card's sign-in: one shared attempt (submitting / error in atoms), which on
 // ABOUTME: success clears the lock reason and opens any flow queued while locked; an unsupported wallet goes to the restore modal.
 
 import { useCallback } from 'react'

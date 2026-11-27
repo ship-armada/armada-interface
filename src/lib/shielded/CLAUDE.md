@@ -39,7 +39,7 @@ here depends on the stock `@railgun-community/*` engine. Runtime strings follow 
 | `xchain-recovery.ts` | `buildXchainCctpMap` — for every recovered `shield` / `unshield`, fetches the hub receipt and reads its CCTP events (a `MessageReceived` → cross-chain shield with its source domain + burn amount + fee; a `MessageSent` → cross-chain unshield with its destination + `maxFee`). An unfetchable receipt is marked `unresolved` so recovery retries it. | Working |
 | `selfMetadata.ts` | Codec for the small self-metadata blob a spend writes into its change-note memo (fee quote id, gasless flag, yield APY, consolidation tag) so a fresh chain scan recovers what the chain alone can't. | Working |
 | `unshield-xchain-sdk.ts` / `yield-sdk.ts` | The cross-chain unshield builder (`atomicCrossChainUnshield` calldata, CCTP `adaptBinding`) and the vault builder (`lendAndShield` / `redeemAndShield` on the yield adapter). Same plan → fee cap → preflight → stash → prove sequence as `unshield-sdk.ts`. | Working |
-| `enrollmentErrors.ts` | `normalizeEnrollmentError(err)` — turns sign-in failures (declined signature, missing manifests, circuit download, relayer down) into actionable copy for the sign-in card (`hooks/useSignIn`). Backup-restore errors use `lib/crypto/kdf.ts::normalizeBackupUnlockError`. | Working |
+| `enrollmentErrors.ts` | `normalizeEnrollmentError(err)` — turns sign-in failures (declined signature, missing manifests, circuit download, relayer down) into actionable copy for the locked balance card's note (`hooks/useSignIn`). Backup-restore errors use `lib/crypto/kdf.ts::normalizeBackupUnlockError`. | Working |
 
 ## Secret-handling rules (HARD)
 
