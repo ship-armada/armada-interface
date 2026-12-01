@@ -35,7 +35,8 @@ export function WalletConfirmList({ title, steps, className }: WalletConfirmList
             key={step.label}
             className={styles.row}
             role="listitem"
-            aria-label={`${step.label}, ${STATUS_LABEL[step.status]}`}
+            // The name replaces the row's content for a screen reader, so it carries the why line too.
+            aria-label={`${step.label}, ${STATUS_LABEL[step.status]}${step.why ? `. ${step.why}` : ''}`}
           >
             <span className={styles.badge} aria-hidden>
               {step.status === 'loading' || step.status === 'confirming' ? <ActivityTickSpinner /> : null}

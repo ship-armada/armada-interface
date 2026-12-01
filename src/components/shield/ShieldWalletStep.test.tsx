@@ -55,5 +55,9 @@ describe('ShieldWalletStep', () => {
     ]
     render(<ShieldWalletStep steps={steps} />)
     expect(screen.getByText('Approves 5.00 USDC. Nothing moves yet.')).toBeInTheDocument()
+    // The row's name replaces its content for a screen reader, so the why is in it too.
+    expect(
+      screen.getByRole('listitem', { name: 'Approve 5.00 USDC, Loading. Approves 5.00 USDC. Nothing moves yet.' }),
+    ).toBeInTheDocument()
   })
 })
