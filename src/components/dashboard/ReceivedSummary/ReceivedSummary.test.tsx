@@ -14,7 +14,7 @@ describe('<ReceivedSummary>', () => {
     render(<ReceivedSummary senderShieldedAddress={SENDER} memoText="Rent for May" />)
     expect(screen.getByText('Rent for May')).toBeInTheDocument()
     await act(async () => {
-      fireEvent.click(screen.getByRole('button', { name: 'Copy sender address' }))
+      fireEvent.click(screen.getByRole('button', { name: /^Copy sender address / }))
     })
     expect(writeText).toHaveBeenCalledWith(SENDER)
   })

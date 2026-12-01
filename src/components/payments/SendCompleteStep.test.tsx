@@ -95,8 +95,8 @@ describe('<SendCompleteStep>', () => {
     renderComplete({ recipient: VALID_0ZK, armadaAddress: '0zkownaddressownaddressownaddressownaddress1234' })
     expect(screen.queryByRole('button', { name: 'Show full address' })).toBeNull()
     expect(screen.queryByRole('button', { name: 'Copy address' })).toBeNull()
-    const recipient = screen.getByRole('button', { name: 'Copy recipient address' })
-    const own = screen.getByRole('button', { name: 'Copy your address' })
+    const recipient = screen.getByRole('button', { name: /^Copy recipient address / })
+    const own = screen.getByRole('button', { name: /^Copy your address / })
     expect(recipient.querySelector('svg')).toBeNull()
     expect(own.querySelector('svg')).toBeNull()
     await act(async () => {

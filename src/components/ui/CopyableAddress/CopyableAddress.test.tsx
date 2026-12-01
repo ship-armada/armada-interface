@@ -44,8 +44,10 @@ describe('<CopyableAddress>', () => {
           presentation="link"
         />,
       )
-      const address = screen.getByRole('button', { name: 'Copy sender address' })
+      // The address is the control, so its name says which address, not just "Copy sender address".
+      const address = screen.getByRole('button', { name: 'Copy sender address 0zk1qyk9...nce0' })
       expect(address).toHaveTextContent('0zk1qyk9...nce0')
+      expect(address).toHaveAttribute('title', ZK)
       expect(address.querySelector('svg')).toBeNull()
       fireEvent.mouseEnter(address.parentElement as HTMLElement)
       // Floating UI never marks the tooltip positioned in jsdom, so it stays visibility:hidden.
@@ -54,7 +56,7 @@ describe('<CopyableAddress>', () => {
         fireEvent.click(address)
       })
       expect(writeText).toHaveBeenCalledWith(ZK)
-      expect(screen.getByRole('button', { name: 'Sender address copied' })).toBeInTheDocument()
+      expect(screen.getByRole('button', { name: 'Sender address copied 0zk1qyk9...nce0' })).toBeInTheDocument()
       expect(screen.getByRole('tooltip', { hidden: true })).toHaveTextContent('Copied')
     } finally {
       window.matchMedia = originalMatchMedia

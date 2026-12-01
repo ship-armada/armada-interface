@@ -85,11 +85,11 @@ describe('<DepositReviewSummary>', () => {
     expect(screen.getByTitle(wallet)).toHaveTextContent('0x1234...5678')
     expect(screen.getByTitle(shielded)).toHaveTextContent('0zk1qyk9...nce0')
     await act(async () => {
-      fireEvent.click(screen.getByRole('button', { name: 'Copy wallet address' }))
+      fireEvent.click(screen.getByRole('button', { name: /^Copy wallet address / }))
     })
     expect(writeText).toHaveBeenLastCalledWith(wallet)
     await act(async () => {
-      fireEvent.click(screen.getByRole('button', { name: 'Copy Armada address' }))
+      fireEvent.click(screen.getByRole('button', { name: /^Copy Armada address / }))
     })
     expect(writeText).toHaveBeenLastCalledWith(shielded)
   })
@@ -110,8 +110,8 @@ describe('<DepositReviewSummary>', () => {
         confirmedAt={1_700_000_000_000}
       />,
     )
-    const walletButton = screen.getByRole('button', { name: 'Copy wallet address' })
-    const armadaButton = screen.getByRole('button', { name: 'Copy Armada address' })
+    const walletButton = screen.getByRole('button', { name: /^Copy wallet address / })
+    const armadaButton = screen.getByRole('button', { name: /^Copy Armada address / })
     expect(walletButton).toHaveTextContent('0x1234...5678')
     expect(armadaButton).toHaveTextContent('0zk1qyk9...nce0')
     expect(walletButton.querySelector('svg')).toBeNull()
