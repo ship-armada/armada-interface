@@ -1,4 +1,4 @@
-/* ABOUTME: Send/Withdraw recipient step — frost-gradient card (title + address pill + click-to-paste row + privacy badge) over a Cancel / Continue action row. */
+/* ABOUTME: Send/Withdraw recipient step — frost-gradient card (title + address pill that becomes a shielded / public identity once valid + click-to-paste row) over a Cancel / Continue action row. */
 /* ABOUTME: Ported from the armada-app SendRecipientScreen polish; mirrors the deposit frost-card pattern. */
 
 .root {
