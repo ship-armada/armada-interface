@@ -30,22 +30,24 @@ export function kindTitle(kind: TxKind): string {
 }
 
 const PROGRESS_VERBS: ReadonlyArray<readonly [string, string]> = [
-  ['Unshielded ', 'Unshielding '],
-  ['Unshield ', 'Unshielding '],
-  ['Shield ', 'Shielding '],
-  ['Sent ', 'Sending '],
-  ['Added ', 'Adding '],
-  ['Withdrawn ', 'Withdrawing '],
+  ['Unshielded', 'Unshielding'],
+  ['Unshield', 'Unshielding'],
+  ['Shield', 'Shielding'],
+  ['Sent', 'Sending'],
+  ['Added', 'Adding'],
+  ['Withdrawn', 'Withdrawing'],
+  ['Merged', 'Merging'],
 ]
 
-/** In-progress form of a completed activity title, e.g. "Shielding from Ethereum Sepolia..." */
+/** In-progress form of a completed activity title, e.g. "Shielding from Ethereum Sepolia…" — the leading verb, whether the title
+ *  goes on ("Shield from X") or is just the verb ("Shield", with no chain known). */
 export function inProgressActivityLabel(completedLabel: string): string {
   for (const [from, to] of PROGRESS_VERBS) {
-    if (completedLabel.startsWith(from)) {
-      return `${to}${completedLabel.slice(from.length)}...`
+    if (completedLabel === from || completedLabel.startsWith(`${from} `)) {
+      return `${to}${completedLabel.slice(from.length)}…`
     }
   }
-  return completedLabel.endsWith('...') ? completedLabel : `${completedLabel}...`
+  return completedLabel.endsWith('…') ? completedLabel : `${completedLabel}…`
 }
 
 /**

@@ -2,7 +2,7 @@
 // ABOUTME: ops).
 
 import { describe, it, expect } from 'vitest'
-import { kindTitle, recordTitle } from './stageCopy'
+import { inProgressActivityLabel, kindTitle, recordTitle } from './stageCopy'
 import type { TxRecord } from '@/lib/tx/types'
 
 describe('kindTitle', () => {
@@ -92,5 +92,22 @@ describe('recordTitle', () => {
     }
     expect(recordTitle(deposit)).toBe('Added to earn vault')
     expect(recordTitle(withdraw)).toBe('Withdrawn from earn vault')
+  })
+})
+
+describe('inProgressActivityLabel', () => {
+  it.each([
+    ['Shield from Ethereum Sepolia', 'Shielding from Ethereum Sepolia…'],
+    ['Shield', 'Shielding…'],
+    ['Sent to 0x1234...5678', 'Sending to 0x1234...5678…'],
+    ['Sent', 'Sending…'],
+    ['Unshielded to your wallet', 'Unshielding to your wallet…'],
+    ['Added to earn vault', 'Adding to earn vault…'],
+    ['Withdrawn from earn vault', 'Withdrawing from earn vault…'],
+    ['Merged 5 notes', 'Merging 5 notes…'],
+    ['Merged notes', 'Merging notes…'],
+    ['Received payment', 'Received payment…'],
+  ])('%s → %s', (completed, inProgress) => {
+    expect(inProgressActivityLabel(completed)).toBe(inProgress)
   })
 })
