@@ -1,6 +1,6 @@
 // ABOUTME: Hover/focus tooltip with centered, rich, and action variants.
 // ABOUTME: Ported from the armada-app design mockup.
-import { useEffect, useId, useRef, useState } from 'react'
+import { cloneElement, isValidElement, useEffect, useId, useRef, useState, type ReactElement } from 'react'
 import { autoUpdate, flip, offset, shift, useFloating } from '@floating-ui/react'
 import { useFineHover } from '@/hooks/useFineHover'
 import styles from './Tooltip.module.css'
@@ -97,9 +97,8 @@ export default function Tooltip(props: TooltipProps) {
         const anchor = node?.querySelector('[data-tooltip-anchor]')
         refs.setReference(anchor ?? node)
       }}
-      aria-describedby={visible && !isAction ? tooltipId : undefined}
     >
-      {props.children}
+      {describedByTip(props.children, visible && !isAction ? tooltipId : undefined)}
 
       {visible && (
         <div
@@ -151,4 +150,15 @@ export default function Tooltip(props: TooltipProps) {
       )}
     </div>
   )
+}
+
+/**
+ * The trigger (the tooltip's one child, usually a button) is what a screen reader focuses, so it carries `aria-describedby`
+ * — on the wrapper the description never reached it. Merged with any description the trigger already has.
+ */
+function describedByTip(children: React.ReactNode, tipId: string | undefined): React.ReactNode {
+  if (!isValidElement(children)) return children
+  const trigger = children as ReactElement<{ 'aria-describedby'?: string }>
+  const describedBy = [trigger.props['aria-describedby'], tipId].filter(Boolean).join(' ')
+  return cloneElement(trigger, { 'aria-describedby': describedBy || undefined })
 }

@@ -21,7 +21,7 @@ These primitives are NOT in `src/design` because they aren't yet stable enough t
 | `SectionHeader` | Heading with optional trailing slot (link, chip, action). Used by the Debug page. |
 | `Tabs` | Horizontal segmented control with ARIA tablist semantics. Generic over a string-id union. Used by `settings/RecoverySecretExportDialog`. |
 | `SegmentedControl` | Pill track with a sliding indicator + roving-tabindex arrow-key nav (used by the Earn Add/Withdraw toggle, request-link expiry, the Shield amount step and the activity kind filters). Generic over a string-id union. |
-| `Tooltip` | Hover/focus tooltip positioned above its trigger (not portalled) — `centered` (short copy) or `rich` (title, description, bullets). |
+| `Tooltip` | Hover/focus tooltip above its trigger, positioned by Floating UI (flips / shifts to stay on screen; hidden until placed; not portalled) — `centered` (short copy) or `rich` (title, description, bullets). The trigger inside (a button) is the only Tab stop, and it's described by the tip while it shows (`aria-describedby`). The design layer's `@/design` Tooltip (centered / rich / action, plus the controlled `open` / `announce` the balance card's address copy uses) works the same way. |
 | `InfoTip` | A small muted ⓘ button (named by `label`) showing a short `text` in a rich `Tooltip` — the general form of `tx/FeeInfo`'s trigger. In `yield/EarnReviewSummary` (the yearly-yield ⓘ). |
 | `FeeBreakdownTooltip` | Tooltip exposing the fee split (protocol + broadcaster + CCTP) behind the under-amount "+ $X FEE" caption ("incl. $X FEE" when the fee comes out of the amount — `feesFromAmount` / `feeFromProceeds`). |
 | `GasBalanceNotice` | Low-native-gas warning on the Shield, Send and Earn amount steps when not in gasless mode — the wallet holds less than the estimated gas (`hooks/useGasBalanceWarning`; a fixed floor until the estimate loads), with "You have X; about Y is needed". |
@@ -36,7 +36,7 @@ These primitives are NOT in `src/design` because they aren't yet stable enough t
 - CSS Modules reference `var(--semantic-*)` tokens from `src/design/styles/tokens.css`; never hardcode hex/px.
 - No `clsx`, `classnames`, or `cva` — use the manual `[...].filter(Boolean).join(' ')` pattern.
 - No typography Tailwind classes in the `.tsx`. Tailwind is allowed for layout (`flex`, `gap`, `mx-auto`) but text size / weight / letter-spacing / line-height come from CSS Modules.
-- Most primitives ship a co-located `.test.tsx` (Card, Tooltip, FeeBreakdownTooltip, GasBalanceNotice and WalletProviderIcon have none). Tests use `@testing-library/react`; we don't have `user-event` installed, so use `fireEvent` for interaction tests.
+- Most primitives ship a co-located `.test.tsx` (Card, FeeBreakdownTooltip, GasBalanceNotice and WalletProviderIcon have none). Tests use `@testing-library/react`; we don't have `user-event` installed, so use `fireEvent` for interaction tests.
 
 ## When to fold into `src/design`
 
