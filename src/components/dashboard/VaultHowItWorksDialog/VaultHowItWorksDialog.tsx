@@ -7,6 +7,7 @@ import { XMarkIcon } from '@heroicons/react/24/outline'
 import { useBodyScrollLock } from '@/hooks/useBodyScrollLock'
 import { useEscapeKey } from '@/hooks/useEscapeKey'
 import { useFocusTrap } from '@/hooks/useFocusTrap'
+import { registerNestedDialog } from '@/hooks/nestedDialog'
 import { useRestoreFocus } from '@/hooks/useRestoreFocus'
 import { formatFeePercent } from '@/lib/yield'
 import styles from './VaultHowItWorksDialog.module.css'
@@ -33,6 +34,10 @@ export function VaultHowItWorksDialog({ onClose, yieldFeeBps }: VaultHowItWorksD
   useEffect(() => {
     closeRef.current?.focus({ preventScroll: true })
   }, [])
+
+  // Opened from the Earn step it sits over a flow modal: pause that modal's focus trap and hide it from assistive tech while
+  // this is open (a no-op from the dashboard, with no modal underneath).
+  useEffect(() => registerNestedDialog(), [])
 
   return createPortal(
     <div className={styles.scrim} role="presentation" onClick={onClose}>
