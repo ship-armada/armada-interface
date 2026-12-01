@@ -22,7 +22,7 @@ The shielded-wallet and crypto folders have their own signposts with the full fi
 | `explorer.ts` | Block-explorer links — `txExplorerUrl`, `displayTxHash` (which hash a record's error UI shows), `deliveryExplorerLink` (a cross-chain tx's destination mint). Null when the chain has no explorer. | Working |
 | `indexer.ts` | Quick-sync indexer (watcher) URL resolution + a `/health` probe for the Debug page pill. The SDK makes the actual quick-sync calls. | Working |
 | `payViaLink.ts` | Builds + parses the `/pay-via-link` payment-request URL (recipient 0zk, amount, expiry, note) and the pending hand-off to the Send flow. Revocation is a dormant placeholder. | Working |
-| `yield.ts` | Pure yield maths + display: shares→USDC, APY formats, `apyExplanation`, `projectedYearlyYield`. | Working |
+| `yield.ts` | Pure yield maths + display: shares→USDC, APY formats, `formatFeePercent` (the vault fee in the How it works dialog), `projectedYearlyYield`. | Working |
 | `walletProvider.ts` | `walletProviderFromConnector` — maps a wagmi connector to the provider key `components/WalletMenu` uses for its wallet icon. | Working |
 | `wallet/` | Gasless-shield plumbing: EIP-2612 USDC permit signing (`permit.ts`), EIP-712 `ShieldIntent` / `CrossChainShieldIntent` signing + request hashing (`shield-intent.ts`), and the wrapper calldata builders the relayer submits (`gasless-shield.ts`, `gasless-cross-chain-shield.ts`). | Working |
 | `cctp.ts` | CCTP `MessageSent` decoding from hub receipts/logs (`extractCctpMessageFromReceipt`, `readCctpMessage`, `readBurnMessage`, `readCctpFromLogs`) + `messageReceivedTopic()`, the `MessageReceived` topic both cross-chain handlers' delivery scans match. No Iris API polling. | Working |

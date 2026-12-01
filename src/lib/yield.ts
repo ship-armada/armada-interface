@@ -1,5 +1,5 @@
 // ABOUTME: Pure yield-math helpers (no React, no IO) — shares→USDC, APY from the vault rate, and the APY display formats shared by the dashboard and Earn flow.
-// ABOUTME: Also the yield explanations: apyExplanation (the rate, net of the vault fee) and projectedYearlyYield (+ its ⓘ) for a deposit.
+// ABOUTME: Also formatFeePercent (the vault fee, named in the How it works dialog) and projectedYearlyYield (+ its ⓘ) for a deposit.
 
 /**
  * Convert raw 18-decimal yield shares to raw 6-decimal USDC, given a shares→USDC rate.
@@ -40,20 +40,10 @@ export function formatEarnApyHeadline(apy: number): string {
   return `Earn ~${formatApyPercent(apy)} APY`
 }
 
-/** A basis-point fee as a short percentage: 1000 → "10%", 1250 → "12.5%". */
+/** A basis-point fee as a short percentage: 1000 → "10%", 1250 → "12.5%". The vault dialog's fee line names it. */
 export function formatFeePercent(feeBps: bigint): string {
   const pct = Number(feeBps) / 100
   return `${Number.isInteger(pct) ? pct : pct.toFixed(1).replace(/\.0$/, '')}%`
-}
-
-/**
- * What the vault's rate is (12C). The earn card now opens the How it works dialog instead of this sentence; the rate is
- * the Aave market's current yearly yield less the vault's fee on earnings (`useYieldRate().rate.yieldFeeBps`). While
- * the fee isn't known the sentence leaves its number out.
- */
-export function apyExplanation(yieldFeeBps: bigint | undefined): string {
-  const fee = yieldFeeBps !== undefined ? `${formatFeePercent(yieldFeeBps)} ` : ''
-  return `Current yearly rate after the vault\u2019s ${fee}fee on earnings, as determined by the Aave market.`
 }
 
 /** The ⓘ beside a projected yearly yield (12E): it's today's rate, which moves with the market. */
