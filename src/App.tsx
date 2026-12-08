@@ -1,5 +1,5 @@
 // ABOUTME: Top-level route shell — runs the v2 schema migration before anything else, installs the visibility listener, hydrates tx history, starts the executor,
-// ABOUTME: then always renders the app (header + Outlet + modals). Locked, the dashboard shows the sign-in card, which signs in inline; RestoreModal handles restores.
+// ABOUTME: then always renders the app (header + Outlet + modals). Locked, the dashboard's balance card offers Connect wallet / Sign in; RestoreModal handles restores.
 
 import { useEffect, useState } from 'react'
 import { Outlet } from 'react-router-dom'
@@ -145,7 +145,7 @@ export function App() {
   // defaults on every page load.
   //   - `wallet.status === 'unlocked'`: HMR re-mount, atoms already populated → straight to app.
   //   - otherwise: seed the persisted walletId (if any) as a `locked` entry so sign-in has an active wallet to unlock,
-  //     then → the app, whose dashboard shows the sign-in card. First-run (no persisted id) also lands there; signing in
+  //     then → the app, whose locked balance card offers Sign in. First-run (no persisted id) also lands there; signing in
   //     first-derives the wallet.
   useEffect(() => {
     if (mode !== 'pre-init') return
@@ -164,8 +164,8 @@ export function App() {
   }, [mode, wallet.status, setShieldedWallets, setActiveWalletId])
 
   // A lock (auto-lock, account switch, tab hidden) or Settings → Reset (wallet 'missing') keeps the same page: the
-  // dashboard shows the sign-in card, every flow signs in first (useOpenActionModal), and useCloseFlowsOnLock closes
-  // anything that needed the unlocked wallet.
+  // dashboard shows the locked balance card, a flow can still be opened and signs in at Review / Create link
+  // (useContinueWithWallet), and useCloseFlowsOnLock closes anything that needed the unlocked wallet.
 
   // Another tab already holds the shielded scan instance (SDK enforces one per origin) — supersede
   // every mode with the single-tab gate so the user sees a clear message, not a broken shell.
@@ -188,8 +188,9 @@ export function App() {
         <Outlet />
       </AppLayout>
       {/* Feature modals — mounted at App level so opening one doesn't depend on the current route. */}
-      {/* Sign-in: first visit and returning alike (signIn() first-derives or re-derives the same identity), opened from
-          the dashboard's sign-in card or any flow tapped while locked. Restore (backup / secret) sits behind a link. */}
+      {/* Sign-in: first visit and returning alike (signIn() first-derives or re-derives the same identity), started from
+          the locked balance card's button or a flow's Review / Create link while locked. Restore (backup / secret) opens
+          from Settings, or on its own when a wallet can't use sign-in. */}
       <RestoreModal />
       <ShieldModal />
       <SendModal />

@@ -1,5 +1,5 @@
 // ABOUTME: Tests for EarnInputStep — tab switching, amount validation against tab-specific maxInput, APY copy in each rate state,
-// ABOUTME: the rate's ⓘ (naming the vault fee), the deposit's estimated yearly yield, and the "How the shielded vault works" panel.
+// ABOUTME: the How it works dialog (naming the vault fee), and the deposit's estimated yearly yield.
 
 import { describe, it, expect, vi } from 'vitest'
 import { render, screen, fireEvent } from '@testing-library/react'
@@ -50,47 +50,39 @@ function setup(extras?: {
   return props
 }
 
-/** Open a tooltip whichever way the trigger's Tooltip listens (hover on fine pointers, tap otherwise). */
-function openTip(trigger: HTMLElement) {
-  fireEvent.mouseEnter(trigger.closest('div') as HTMLElement)
-  if (!screen.queryByRole('tooltip')) fireEvent.click(trigger)
-}
-
 const RATE: YieldRate = { rate: 1_000_000n, apyBps: 420n, yieldFeeBps: 1_000n, fetchedAt: 0 }
 
 describe('<EarnInputStep> yield clarity (package 15)', () => {
-  it('the rate\'s ⓘ says it is current, after the vault\'s fee on earnings (12C)', () => {
+  it('How it works names the vault fee on earnings (12C)', () => {
     setup({ rate: RATE })
-    openTip(screen.getByRole('button', { name: 'About the APY estimate' }))
-    expect(screen.getByRole('tooltip')).toHaveTextContent('Current yearly rate after the vault\u2019s 10% fee on earnings, as determined by the Aave market.')
+    fireEvent.click(screen.getByRole('button', { name: 'How the shielded vault works' }))
+    expect(screen.getByRole('dialog', { name: 'How the shielded vault works' })).toHaveTextContent(
+      'keeps 10% of what you earn',
+    )
   })
 
   it('a deposit shows what it would earn in a year at today\'s rate (12E)', () => {
     setup({ rate: RATE, amountStr: '100' })
-    expect(screen.getByText('Est. yearly yield')).toBeInTheDocument()
-    expect(screen.getByText('\u2248 4.20 USDC')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Est. yearly yield, 4.20 USDC' })).toBeInTheDocument()
   })
 
   it('no yearly yield on a withdrawal, without an amount, or before the rate loads', () => {
     setup({ rate: RATE, amountStr: '100', tab: 'withdraw' })
-    expect(screen.queryByText('Est. yearly yield')).toBeNull()
+    expect(screen.queryByRole('button', { name: /Est\. yearly yield/ })).toBeNull()
   })
 
   it('no yearly yield without an amount or a rate', () => {
     setup({ rate: RATE, amountStr: '' })
-    expect(screen.queryByText('Est. yearly yield')).toBeNull()
+    expect(screen.queryByRole('button', { name: /Est\. yearly yield/ })).toBeNull()
   })
 
-  it('"How the shielded vault works" opens a short explainer naming the source, the fee and the risks (12F)', () => {
+  it('"How it works" opens a dialog naming the source, the fee and the risks (12F)', () => {
     setup({ rate: RATE })
-    const toggle = screen.getByRole('button', { name: 'How the shielded vault works' })
-    expect(toggle).toHaveAttribute('aria-expanded', 'false')
-    fireEvent.click(toggle)
-    expect(toggle).toHaveAttribute('aria-expanded', 'true')
-    const panel = screen.getByRole('region', { name: 'How the shielded vault works' })
-    expect(panel).toHaveTextContent(/lends your USDC on Aave/)
-    expect(panel).toHaveTextContent(/keeps 10% of what you earn/)
-    expect(panel).toHaveTextContent(/Risks/)
+    fireEvent.click(screen.getByRole('button', { name: 'How the shielded vault works' }))
+    const dialog = screen.getByRole('dialog', { name: 'How the shielded vault works' })
+    expect(dialog).toHaveTextContent(/lends your USDC on Aave/)
+    expect(dialog).toHaveTextContent(/keeps 10% of what you earn/)
+    expect(dialog).toHaveTextContent(/Risks/)
   })
 })
 
@@ -131,20 +123,20 @@ describe('<EarnInputStep>', () => {
     expect(screen.getByText('Vault currently pays no yield')).toBeInTheDocument()
   })
 
-  it('disables Review when amount exceeds maxInput', () => {
+  it('disables Review when amount exceeds maxInput', async () => {
     setup({ max: 1_000_000n, amountStr: '5' })
     // The incomplete CTA keeps its DOM click (for the nudge) but is aria-disabled.
     expect(screen.getByRole('button', { name: /Review|Input amount/ })).toHaveAttribute(
       'aria-disabled',
       'true',
     )
-    expect(screen.getByRole('alert')).toHaveTextContent('You can add up to 1 USDC — the fee is added on top')
+    expect(await screen.findByRole('alert')).toHaveTextContent('You can add up to 1 USDC — the fee is added on top')
   })
 
-  it('shows the withdraw-specific over-max error when tab=withdraw', () => {
+  it('shows the withdraw-specific over-max error when tab=withdraw', async () => {
     setup({ tab: 'withdraw', max: 1_000_000n, amountStr: '5' })
     // A withdrawal's fee is taken from the proceeds, so the limit stands alone.
-    expect(screen.getByRole('alert')).toHaveTextContent(/^You can withdraw up to 1 USDC$/)
+    expect(await screen.findByRole('alert')).toHaveTextContent(/^You can withdraw up to 1 USDC$/)
   })
 
   it.each(['0.', '0.00'])('keeps Review disabled for a zero amount ("%s") (#112)', (amountStr) => {
@@ -164,7 +156,7 @@ describe('<EarnInputStep>', () => {
     expect(props.onTabChange).toHaveBeenCalledWith('withdraw')
   })
 
-  it('disables Review and surfaces the reason in the amount-field tooltip when continueBlockedReason is set', () => {
+  it('disables Review and surfaces the reason in the amount-field tooltip when continueBlockedReason is set', async () => {
     // WHY: the withdraw fee is skimmed from the redeemed proceeds, so the modal gates submit when the
     // withdrawal amount doesn't exceed its own fee (a redeem can't pay a fee larger than its proceeds).
     render(
@@ -188,7 +180,7 @@ describe('<EarnInputStep>', () => {
       'aria-disabled',
       'true',
     )
-    expect(screen.getByRole('alert')).toHaveTextContent(/smaller than the 0\.50 fee/)
+    expect(await screen.findByRole('alert')).toHaveTextContent(/smaller than the 0\.50 fee/)
   })
 
   it('tapping the disabled "Input amount" CTA nudges the field (focus) instead of continuing', () => {

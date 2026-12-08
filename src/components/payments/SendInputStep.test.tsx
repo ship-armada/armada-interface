@@ -1,4 +1,4 @@
-// ABOUTME: Tests for SendInputStep (amount step) — no chain row, percent pills, and Review gated on the amount
+// ABOUTME: Tests for SendInputStep (amount step) — no chain row, balance portion menu, and Review gated on the amount
 // ABOUTME: (over the cap, zero amounts #112), Review firing onContinue, and the disabled CTA's nudge.
 
 import { describe, it, expect, vi } from 'vitest'
@@ -50,9 +50,10 @@ describe('<SendInputStep>', () => {
     expect(screen.queryByRole('listbox')).toBeNull()
   })
 
-  it('a percent pill sets the amount to that fraction of the input cap', () => {
+  it('a portion sets the amount to that fraction of the input cap', () => {
     const props = setup({ maxInput: 5_000_000n, max: 5_000_000n })
-    fireEvent.click(screen.getByRole('button', { name: '50%' }))
+    fireEvent.click(screen.getByRole('button', { name: /choose a portion/ }))
+    fireEvent.click(screen.getByRole('menuitem', { name: '50% of balance' }))
     expect(props.onAmountChange).toHaveBeenCalledWith('2.5')
   })
 

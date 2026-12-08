@@ -1,8 +1,7 @@
-// ABOUTME: BalanceSpot — the one card the dashboard's balance spot keeps from sign-in through sync to the balance: it owns the card
-// ABOUTME: surface, morphs its height and cross-fades the faces on the forward steps, and holds the Armada mark sign-in and sync share.
+// ABOUTME: BalanceSpot — the one card the dashboard's balance spot keeps from the locked card to the signed-in balance: it owns the
+// ABOUTME: card surface, and morphs its height and cross-fades the faces on the forward steps (a lock swaps straight back).
 
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
-import { ArmadaSymbol } from '@/design'
 import { useDashboardBackground } from '@/hooks/useDashboardBackground'
 import { prefersReducedMotion } from '@/utils/motion'
 import styles from './BalanceSpot.module.css'
@@ -10,15 +9,11 @@ import styles from './BalanceSpot.module.css'
 export type BalanceSpotFace = 'sign-in' | 'sync' | 'balance'
 
 export interface BalanceSpotProps {
-  /** Which face is showing; `children` is that face's content (SignInCard / SyncCard / BalanceCard). */
+  /** Which face is showing; `children` is that face's content (the locked or the signed-in BalanceCard). `sync` is the
+   *  first sync's place in the sequence (the activity entrance reads it); the dashboard shows it inside the balance face. */
   face: BalanceSpotFace
-  /** Show the shared Armada mark — on the sign-in face and while syncing, where both faces leave a ring-sized space for it. */
-  showMark: boolean
   children: ReactNode
 }
-
-/** The mark's size — the same as it was inside the sync ring (SyncCard's ring box is sized around it). */
-const MARK_SIZE = 108
 
 /** The faces' cross-fade (BalanceSpot.module.css .faceLeaving / .faceEntering); the outgoing face is dropped after it. */
 export const FACE_FADE_MS = 350
@@ -28,7 +23,7 @@ function crossFades(from: BalanceSpotFace, to: BalanceSpotFace): boolean {
   return from !== 'balance' && to !== 'sign-in' && from !== to
 }
 
-export function BalanceSpot({ face, showMark, children }: BalanceSpotProps) {
+export function BalanceSpot({ face, children }: BalanceSpotProps) {
   const [background] = useDashboardBackground()
   const [shownFace, setShownFace] = useState(face)
   // The outgoing face, kept on top of the incoming one while it fades out (the same element, so its instance survives).
@@ -109,9 +104,6 @@ export function BalanceSpot({ face, showMark, children }: BalanceSpotProps) {
         if (event.target === event.currentTarget && event.propertyName === 'height') setMorph(null)
       }}
     >
-      <div className={styles.mark} data-balance-spot-mark data-shown={showMark} aria-hidden>
-        <ArmadaSymbol size={MARK_SIZE} />
-      </div>
       {leaving ? (
         <div
           key={leaving.face}

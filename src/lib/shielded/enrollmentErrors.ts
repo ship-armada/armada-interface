@@ -1,4 +1,4 @@
-// ABOUTME: User-facing error copy for a failed sign-in (shown on the dashboard's sign-in card via hooks/useSignIn).
+// ABOUTME: User-facing error copy for a failed sign-in (shown under the locked balance card's Sign in button via hooks/useSignIn).
 // ABOUTME: Maps a declined signature, missing deployment manifests, a circuit-download failure and an unreachable relayer to actionable text.
 
 import { isUserRejection } from '@/lib/errors'
@@ -18,7 +18,7 @@ const RELAYER_MSG =
 
 /**
  * Turn low-level failures (JSON.parse SyntaxError, fetch 404 manifests, connection refused)
- * into actionable copy for the sign-in card. (Backup-restore errors go through
+ * into actionable copy for the locked balance card's note. (Backup-restore errors go through
  * `lib/crypto/kdf.ts::normalizeBackupUnlockError` instead.)
  */
 export function normalizeEnrollmentError(err: unknown): Error {

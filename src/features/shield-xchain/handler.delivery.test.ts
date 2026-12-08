@@ -3,7 +3,6 @@
 
 import { describe, it, expect, vi } from 'vitest'
 
-vi.mock('@/config/wagmi', () => ({ wagmiConfig: {} }))
 vi.mock('@/lib/shielded/keyManager', () => ({ isUnlocked: () => false, getWalletId: () => 'rw-1' }))
 vi.mock('@/lib/shielded/sync', () => ({ refreshShieldedBalances: vi.fn(async () => {}) }))
 vi.mock('@/lib/shielded/shieldReconcile', () => ({ recordedShieldFees: vi.fn(async () => ({})) }))

@@ -1,4 +1,4 @@
-// ABOUTME: TransferReviewSummary — send/withdraw summary table (date / private account — copyable — / recipient — revealable in full + copyable — / history / fees) with a fee-on-top "Total deducted" row + a trailing privacy notice.
+// ABOUTME: TransferReviewSummary — send/withdraw summary table (date / shielded account — copyable — / recipient — revealable in full + copyable — / history / fees) with a fee-on-top "Total deducted" row + a trailing privacy notice.
 // ABOUTME: Shares DepositReviewSummary's styling so the two flows stay visually in sync; an optional confirmedAt swaps the notice for a "Date and time" row.
 
 import { useState } from 'react'
@@ -11,6 +11,7 @@ import { FullAddress } from '@/components/ui/FullAddress'
 import { CopyableAddress } from '@/components/ui/CopyableAddress'
 import { isShieldedAddress } from '@/lib/address'
 import { FeeInfo } from '@/components/tx/FeeInfo'
+import { TransactionHashRow } from '@/components/tx/TransactionHashRow'
 import usdcAmount from '@/design/styles/usdcAmount.module.css'
 import type { SendFlowVariant } from '../SendRecipientStep'
 import type { CctpFeeFigure } from '@/lib/fees/txFigures'
@@ -22,7 +23,7 @@ const ROW_ICON_PX = 16
 export interface TransferReviewSummaryProps {
   /** Destination address (0zk shielded or 0x public) — its format drives the privacy notice + recipient icon. */
   recipient: string
-  /** The user's own shielded (Armada) address — rendered (truncated, with a copy button for the full address) as the "From your private account" row when present. */
+  /** The user's own shielded (Armada) address — shortened on the "From your shielded account" row when present. */
   armadaAddress?: string
   /** The fee charged on top of the amount — the relayer fee (+ any protocol fee). Rendered as "—" when null (pre-quote-load). */
   fee: bigint | null
@@ -46,6 +47,8 @@ export interface TransferReviewSummaryProps {
   recipientWalletProvider?: string
   /** Completion timestamp (ms) — when present, adds a leading "Date and time" row and hides the privacy notice. */
   confirmedAt?: number
+  /** Source transaction hash. Shown above the fee on a confirmation and on the activity receipt. */
+  txHash?: string
   /** The user's history with a known recipient (e.g. "Sent 3 times before") — a "History" row under the recipient.
    *  The review step passes it; a first-time recipient gets a warning callout outside the table instead. */
   recipientHistory?: string
@@ -65,6 +68,7 @@ export function TransferReviewSummary({
   networkName,
   recipientWalletProvider,
   confirmedAt,
+  txHash,
   recipientHistory,
   estimatedTime,
 }: TransferReviewSummaryProps) {
@@ -74,7 +78,7 @@ export function TransferReviewSummary({
   // wallet. Drives the recipient-row icon, whether the network row shows, and the privacy notice.
   const isPrivate = isShieldedAddress(recipient)
   const privacyNotice = isPrivate
-    ? { title: 'Private transfer.', body: 'You are sending to an Armada address.' }
+    ? { title: 'Shielded transfer.', body: 'You are sending to an Armada address.' }
     : { title: 'Public transfer.', body: 'You are sending to an external address.' }
   return (
     <div className={styles.summary}>
@@ -95,11 +99,16 @@ export function TransferReviewSummary({
         ) : null}
         {armadaAddress ? (
           <div className={styles.summaryRow}>
-            <span className={styles.summaryLabel}>From your private account</span>
+            <span className={styles.summaryLabel}>From your shielded account</span>
             <span className={styles.summaryValue}>
               <span className={styles.valueWithIcon}>
                 <ArmadaLogo variant="mark" markTone="deep" className={styles.armadaIcon} />
-                <CopyableAddress address={armadaAddress} label="Copy your address" copiedLabel="Your address copied" />
+                <CopyableAddress
+                  address={armadaAddress}
+                  label="Copy your address"
+                  copiedLabel="Your address copied"
+                  presentation={confirmedAt !== undefined ? 'link' : 'icon'}
+                />
               </span>
             </span>
           </div>
@@ -116,12 +125,21 @@ export function TransferReviewSummary({
               ) : (
                 <WalletProviderIcon provider={recipientWalletProvider} size={ROW_ICON_PX} />
               )}
-              {/* Tap to see the full address (and copy it) before confirming — the shortened form alone isn't enough to verify. */}
-              <AddressReveal
-                address={recipient}
-                expanded={showFullRecipient}
-                onToggle={() => setShowFullRecipient((open) => !open)}
-              />
+              {/* Review: tap to see the full address before confirming. A receipt copies it from the underlined address. */}
+              {confirmedAt !== undefined ? (
+                <CopyableAddress
+                  address={recipient}
+                  label="Copy recipient address"
+                  copiedLabel="Recipient address copied"
+                  presentation="link"
+                />
+              ) : (
+                <AddressReveal
+                  address={recipient}
+                  expanded={showFullRecipient}
+                  onToggle={() => setShowFullRecipient((open) => !open)}
+                />
+              )}
             </span>
           </span>
         </div>
@@ -139,6 +157,7 @@ export function TransferReviewSummary({
             <span className={styles.summaryValue}>{estimatedTime}</span>
           </div>
         ) : null}
+        {txHash ? <TransactionHashRow txHash={txHash} /> : null}
         <div className={styles.summaryRow}>
           <span className={styles.summaryLabel}>
             {cctpFee ? 'Relayer fee' : 'Fees'}

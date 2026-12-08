@@ -11,6 +11,8 @@ import { shieldedUsdcAtom, shieldedUsdcSpendableAtom, yieldSharesAtom } from '@/
 import { useTx } from '@/hooks/useTx'
 import { useFees } from '@/hooks/useFees'
 import { useSpendableSyncGate } from '@/hooks/useSpendableSyncGate'
+import { useContinueWithWallet } from '@/hooks/useOpenActionModal'
+import { useAmountEntryMode } from '@/hooks/useAmountEntryMode'
 import { useRelayerSubmitBlock } from '@/hooks/useRelayerSubmitBlock'
 import { frozenApyRate, useYieldRate } from '@/hooks/useYieldRate'
 import { getNetworkConfig } from '@/config/network'
@@ -35,9 +37,10 @@ import {
   type FlowVisibleStep,
 } from '@/components/flow'
 import { FlowShell } from '@/components/flow/FlowShell'
+import { SegmentedControl } from '@/components/ui'
 import { useFlowExit } from '@/components/flow/useFlowExit'
 import { useNudgeShake } from '@/hooks/useNudgeShake'
-import { EarnInputStepContent, EarnInputStepFooter, type EarnTab } from './EarnInputStep'
+import { EarnInputStepContent, EarnInputStepFooter, EARN_MODE_TABS, type EarnTab } from './EarnInputStep'
 import { useDisplayFees } from '@/hooks/useDisplayFees'
 import { EarnReviewStep } from './EarnReviewStep'
 import { EarnCompleteStep } from './EarnCompleteStep'
@@ -62,6 +65,7 @@ export function EarnModal() {
 
   // Flow state
   const [step, setStep] = useState<LocalStep>('input')
+  const continueToReview = useContinueWithWallet(() => setStep('review'), isOpen)
   const [errorAtStep, setErrorAtStep] = useState<FlowVisibleStep | undefined>(undefined)
   const [submitError, setSubmitError] = useState<string | null>(null)
   const [submittedKind, setSubmittedKind] = useState<'yield-deposit' | 'yield-withdraw' | null>(null)
@@ -212,14 +216,14 @@ export function EarnModal() {
         broadcasterFee: fee,
         feeFromProceeds: true,
         ...(reviewFigures ? { recipientReceives: reviewFigures.netAmount } : {}),
-        recipientLabel: "You'll receive into private balance",
+        recipientLabel: "You'll receive into shielded balance",
       }
   const displayNetLabel: string =
-    tab === 'add' ? 'Total deducted from balance' : "You'll receive into private balance"
+    tab === 'add' ? 'Total deducted from balance' : "You'll receive into shielded balance"
   // Past-tense variant for the confirmed screen — the review says "You'll receive…", the
   // completed screen says "Received…" for the same withdraw net.
   const completeNetLabel: string =
-    tab === 'add' ? 'Total deducted from balance' : 'Received into private balance'
+    tab === 'add' ? 'Total deducted from balance' : 'Received into shielded balance'
   // Pre-flight: the withdraw fee is skimmed from the redeemed proceeds (contract-side re-shield to
   // the relayer — see yield-sdk redeemAndShield), so the user needs NO pre-existing private USDC. The
   // only uncoverable case is a withdrawal that doesn't exceed its own fee — the redeem can't pay a fee
@@ -303,6 +307,7 @@ export function EarnModal() {
   // Route the close through useFlowExit so FlowShell plays its slide-down before unmounting. The
   // atom stays set (isOpen true) until the animation completes, which keeps the step content frozen.
   const { exiting, requestClose: close } = useFlowExit(() => setOpenModal(null))
+  const keypad = useAmountEntryMode() === 'keypad'
 
   async function handleSubmit() {
     if (submittingRef.current) return
@@ -406,6 +411,15 @@ export function EarnModal() {
     }
   }
 
+  const showEarnTabs = keypad && (step === 'input' || step === 'review')
+  const keypadBack = !keypad
+    ? undefined
+    : step === 'input'
+      ? close
+      : step === 'review'
+        ? () => setStep('input')
+        : undefined
+
   if (!isOpen) return null
 
   // FlowShell renders a 3-segment Steps indicator (Amount / Review / Confirm). progress / complete /
@@ -429,6 +443,23 @@ export function EarnModal() {
       steps={['Amount', 'Review', 'Confirm']}
       currentStep={currentStep}
       status={status}
+      chrome={keypad ? 'simple' : 'default'}
+      headerCenter={
+        showEarnTabs ? (
+          <SegmentedControl<EarnTab>
+            size="sm"
+            aria-label="Earn mode"
+            value={tab}
+            onChange={(next) => {
+              setTab(next)
+              setAmountStr('')
+            }}
+            options={EARN_MODE_TABS}
+          />
+        ) : undefined
+      }
+      onBack={keypadBack}
+      fill={keypad && step === 'input'}
     >
       <RelayerStatusBanner isOpen={isOpen} />
       {step === 'input' && (
@@ -464,7 +495,7 @@ export function EarnModal() {
             maxInput={inputMax}
             continueBlockedReason={withdrawFeeBlockedReason}
             onCancel={close}
-            onContinue={() => setStep('review')}
+            onContinue={continueToReview}
             onIncompleteContinue={nudgeIncomplete}
           />
         </>
@@ -507,6 +538,7 @@ export function EarnModal() {
           estimated={completeReceipt.estimated}
           netLabel={completeNetLabel}
           confirmedAt={record?.updatedAt ?? Date.now()}
+          txHash={displayTxHash(record)}
           explorerUrl={txExplorerUrl(record?.walletContext.sourceChainId, displayTxHash(record))}
           onViewExplorer={() => {
             const url = txExplorerUrl(record?.walletContext.sourceChainId, displayTxHash(record))

@@ -1,5 +1,5 @@
 // ABOUTME: Tx titles for lists — kindTitle (per kind) and recordTitle (per record: source chain, recipient, vault op), read by
-// ABOUTME: the activity adapter. The in-flight processing view's copy lives in processing/processingView.ts.
+// ABOUTME: the activity adapter. Pending rows use inProgressActivityLabel. Processing-view copy lives in processingView.ts.
 
 import type { TxKind, TxRecord } from '@/lib/tx/types'
 import { getChainById } from '@/config/network'
@@ -16,7 +16,7 @@ const KIND_TITLES: Record<TxKind, string> = {
   // the user's own wallet from a payment by its recipient (`isWithdrawToSelf`).
   'unshield-local': 'Unshield',
   'unshield-xchain': 'Unshield',
-  'transfer-shielded': 'Private transfer',
+    'transfer-shielded': 'Shielded transfer',
   // Incoming private transfer reconstructed from chain — someone sent USDC to our 0zk address.
   'transfer-shielded-received': 'Received',
   'yield-deposit': 'Vault deposit',
@@ -29,10 +29,31 @@ export function kindTitle(kind: TxKind): string {
   return KIND_TITLES[kind]
 }
 
+const PROGRESS_VERBS: ReadonlyArray<readonly [string, string]> = [
+  ['Unshielded', 'Unshielding'],
+  ['Unshield', 'Unshielding'],
+  ['Shield', 'Shielding'],
+  ['Sent', 'Sending'],
+  ['Added', 'Adding'],
+  ['Withdrawn', 'Withdrawing'],
+  ['Merged', 'Merging'],
+]
+
+/** In-progress form of a completed activity title, e.g. "Shielding from Ethereum Sepolia…" — the leading verb, whether the title
+ *  goes on ("Shield from X") or is just the verb ("Shield", with no chain known). */
+export function inProgressActivityLabel(completedLabel: string): string {
+  for (const [from, to] of PROGRESS_VERBS) {
+    if (completedLabel === from || completedLabel.startsWith(`${from} `)) {
+      return `${to}${completedLabel.slice(from.length)}…`
+    }
+  }
+  return completedLabel.endsWith('…') ? completedLabel : `${completedLabel}…`
+}
+
 /**
  * Rich row title for an in-flight or historical record — matches the dashboard mockup's activity
  * copy: deposits name their source chain, public sends name the 0x recipient, private sends read
- * "Sent to private address", vault ops read "Added to / Withdrawn from earn vault". Reads per-kind
+ * "Sent to shielded address", vault ops read "Added to / Withdrawn from earn vault". Reads per-kind
  * meta fields; TS can't narrow the union from `record.kind` (TxRecord is parametrised), so the
  * runtime casts are safe — meta is shaped per-kind. Falls back to the bare kind title if a field
  * is missing (defensive — persisted records may carry older schemas).
@@ -54,7 +75,7 @@ export function recordTitle(record: TxRecord): string {
     }
     case 'transfer-shielded':
       // Private (0zk → 0zk) send. The recipient stays private, so we don't surface the address.
-      return 'Sent to private address'
+      return 'Sent to shielded address'
     case 'transfer-shielded-received':
       // Incoming private transfer — sender is private by design, so no address.
       return 'Received payment'

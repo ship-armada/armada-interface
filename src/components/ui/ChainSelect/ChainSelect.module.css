@@ -6,6 +6,13 @@
   width: 100%;
 }
 
+.rootInline {
+  /* Let the open menu position against the balance row, not this chip. */
+  position: static;
+  width: auto;
+  max-width: 100%;
+}
+
 .trigger,
 .triggerStatic {
   display: flex;
@@ -13,7 +20,7 @@
   gap: var(--primitives-spacing-3);
   width: 100%;
   min-height: calc(var(--primitives-spacing-12) + var(--primitives-spacing-2));
-  padding: var(--primitives-spacing-2) var(--primitives-spacing-5);
+  padding: var(--primitives-spacing-3);
   border: none;
   border-radius: calc(var(--primitives-borderRadius-xl) * 1px);
   background: var(--semantic-color-frost-control);
@@ -39,9 +46,27 @@
   outline-offset: calc(var(--primitives-spacing-1) * 0.5);
 }
 
+.triggerInline {
+  width: auto;
+  min-height: var(--primitives-spacing-6);
+  padding: 0;
+  gap: var(--primitives-spacing-2);
+  background: transparent;
+  border-radius: calc(var(--primitives-borderRadius-sm) * 1px);
+}
+
+.triggerInline[aria-expanded='true'],
+.triggerInline:active {
+  background: transparent;
+}
+
 @media (hover: hover) and (pointer: fine) {
   .trigger:hover {
     background: var(--semantic-color-frost-hover);
+  }
+
+  .triggerInline:hover {
+    background: transparent;
   }
 }
 
@@ -54,6 +79,17 @@
   justify-content: center;
   overflow: hidden;
   border-radius: calc(var(--primitives-borderRadius-full) * 1px);
+}
+
+.rootInline .iconSlot {
+  width: var(--primitives-spacing-6);
+  height: var(--primitives-spacing-6);
+  background: var(--semantic-color-surface-default);
+}
+
+.rootInline .iconSlot :global(svg) {
+  width: var(--primitives-spacing-4);
+  height: var(--primitives-spacing-4);
 }
 
 .iconSlot :global(svg) {
@@ -89,8 +125,8 @@
   font-weight: var(--primitives-fontWeight-regular);
   font-size: var(--semantic-typography-ui-label-sm-font-size);
   line-height: var(--semantic-typography-ui-label-sm-line-height);
-  letter-spacing: var(--semantic-typography-ui-label-sm-letter-spacing);
-  color: var(--semantic-color-text-muted);
+  letter-spacing: 0;
+  color: var(--semantic-color-text-secondary);
 }
 
 .name {
@@ -100,12 +136,24 @@
   color: var(--semantic-color-text-primary);
 }
 
+.nameInline {
+  flex: 0 1 auto;
+  font-weight: var(--primitives-fontWeight-regular);
+  white-space: nowrap;
+}
+
 .chevron {
   width: var(--primitives-spacing-5);
   height: var(--primitives-spacing-5);
   color: var(--semantic-color-text-secondary);
   flex-shrink: 0;
   transition: transform 0.15s ease;
+}
+
+.triggerInline .chevron {
+  width: var(--primitives-spacing-4);
+  height: var(--primitives-spacing-4);
+  color: var(--semantic-color-text-primary);
 }
 
 .trigger[aria-expanded='true'] .chevron {
@@ -127,8 +175,18 @@
   background: var(--semantic-color-surface-tooltip);
   border: none;
   border-radius: calc(var(--semantic-borderRadius-card) * 1px);
-  box-shadow: 0 var(--primitives-spacing-3) var(--primitives-spacing-6)
-    color-mix(in srgb, var(--semantic-color-surface-bg) 55%, transparent);
+  box-shadow:
+    0 var(--primitives-spacing-1) var(--primitives-spacing-2)
+      color-mix(in srgb, var(--semantic-color-brand-deep) 6%, transparent),
+    0 var(--primitives-spacing-3) var(--primitives-spacing-8)
+      color-mix(in srgb, var(--semantic-color-brand-deep) 12%, transparent);
+}
+
+.rootInline .menu {
+  /* Span from the network control back to the start of the balance row. */
+  left: 0;
+  right: 0;
+  width: auto;
 }
 
 /* Option list inside the mobile BottomSheet — the sheet supplies the chrome (surface, radius,
@@ -194,9 +252,26 @@
 }
 
 .optionLabel {
+  flex: 1;
+  min-width: 0;
   font-family: var(--primitives-fontFamily-ui), sans-serif;
   font-size: calc(var(--primitives-fontSize-base) * 1px);
   color: var(--semantic-color-text-primary);
+  white-space: nowrap;
+}
+
+.optionBalance {
+  flex-shrink: 0;
+  /* Room for 10,000,000.00. Shorter amounts stay right-aligned in the same column. */
+  min-width: 13ch;
+  margin-left: var(--primitives-spacing-4);
+  font-family: var(--primitives-fontFamily-ui), sans-serif;
+  font-size: calc(var(--primitives-fontSize-base) * 1px);
+  font-weight: var(--primitives-fontWeight-regular);
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+  color: var(--semantic-color-text-secondary);
+  white-space: nowrap;
 }
 
 /* Non-interactive "more chains soon" hint below the selectable chains — muted, with a hairline

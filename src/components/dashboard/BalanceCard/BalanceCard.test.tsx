@@ -1,9 +1,10 @@
-// ABOUTME: Tests for BalanceCard — a hidden balance never shows its figure (intro roll included), "Confirming…", and the
-// ABOUTME: re-roll lifetime (the odometers stay mounted until their padded rolls settle).
+// ABOUTME: Tests for BalanceCard — a hidden balance never shows its figure (intro roll included), "Confirming…", the locked
+// ABOUTME: card's sign-in button + note, the first sync in the figure slot (loading, failure, help), and the re-roll lifetime (the odometers stay mounted until their padded rolls settle).
 
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { act, render } from '@testing-library/react'
+import { act, fireEvent, render } from '@testing-library/react'
 import { BalanceCard, type BalanceCardProps } from './BalanceCard'
+import { SUPPORT_URL } from '@/config/support'
 
 const originalMatchMedia = window.matchMedia
 
@@ -81,6 +82,51 @@ describe('BalanceCard — confirming (3B)', () => {
     expect(getByRole('status')).toHaveTextContent('Confirming…')
     rerender(<BalanceCard balance={25} />)
     expect(getByRole('status')).toBeEmptyDOMElement()
+  })
+})
+
+describe('BalanceCard — locked', () => {
+  it('puts the sign-in button in the address pill\'s place, waits while busy, and announces a failed sign-in', () => {
+    const onClick = vi.fn()
+    const { getByRole, queryByRole, rerender } = render(
+      <BalanceCard balance={0} signIn={{ label: 'Sign in', busy: false, onClick, note: { text: 'You locked Armada.', tone: 'muted' } }} />,
+    )
+    fireEvent.click(getByRole('button', { name: 'Sign in' }))
+    expect(onClick).toHaveBeenCalledTimes(1)
+    expect(queryByRole('alert')).toBeNull()
+
+    rerender(<BalanceCard balance={0} signIn={{ label: 'Waiting for signature…', busy: true, onClick, note: null }} />)
+    const waiting = getByRole('button', { name: /Waiting for signature/ })
+    expect(waiting).toHaveAttribute('aria-busy', 'true')
+    fireEvent.click(waiting)
+    expect(onClick).toHaveBeenCalledTimes(1)
+
+    rerender(<BalanceCard balance={0} signIn={{ label: 'Sign in', busy: false, onClick, note: { text: 'Declined in wallet', tone: 'error' } }} />)
+    expect(getByRole('alert')).toHaveTextContent('Declined in wallet')
+  })
+})
+
+describe('BalanceCard — first sync', () => {
+  it('while syncing, says it is loading the balance and shows no figure', () => {
+    const { getByRole, queryByText } = render(<BalanceCard balance={0} syncing />)
+    expect(getByRole('status').textContent).toMatch(/Loading .*balance/)
+    expect(queryByText('0')).toBeNull()
+  })
+
+  it('a failed sync says the funds are safe on chain, with Try again and no help link yet', () => {
+    const onSyncRetry = vi.fn()
+    const { getByRole, getByText, queryByRole } = render(<BalanceCard balance={0} syncFailed onSyncRetry={onSyncRetry} />)
+    expect(getByRole('alert')).toHaveTextContent('Sync interrupted')
+    expect(getByText(/Your funds are safe on chain/)).toBeInTheDocument()
+    expect(queryByRole('link', { name: /Get help/ })).toBeNull()
+    fireEvent.click(getByRole('button', { name: /try again/i }))
+    expect(onSyncRetry).toHaveBeenCalledOnce()
+  })
+
+  it('once a retry has failed too, adds what to check and a link to get help', () => {
+    const { getByText, getByRole } = render(<BalanceCard balance={0} syncFailed syncRetried onSyncRetry={vi.fn()} />)
+    expect(getByText(/Still not loading\?/)).toBeInTheDocument()
+    expect(getByRole('link', { name: /Get help on Discord/ })).toHaveAttribute('href', SUPPORT_URL)
   })
 })
 

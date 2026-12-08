@@ -9,7 +9,7 @@ The shielded-wallet and crypto folders have their own signposts with the full fi
 | `rpc.ts` | `FallbackJsonRpcProvider` + `createProvider`. Duplicated from crowdfund-shared. | Working |
 | `cache.ts` | Generic IndexedDB helpers (`cacheGet/Put/ReadModifyWrite/Delete/All/Clear`) over the `armada-interface` DB, keyed by store name (`txHistory`, `requestLinks`). | Working |
 | `format.ts` | `formatUsdc`, `truncateAddress`, etc. Duplicated from crowdfund-shared. | Working |
-| `address.ts` | EVM / shielded address validators (`validateEvmAddress`, `isShieldedAddress`, `validateShieldedAddressStrict`) + the counterparty display split (`splitAddressForDisplay`, `shortAddress`: fixed prefix + 8/6 (0zk) or 4/4 (0x) verifiable characters) + `extractAddress` (the one valid address inside pasted text / a payment URI). | Working |
+| `address.ts` | EVM / shielded address validators (`validateEvmAddress`, `isShieldedAddress`, `validateShieldedAddressStrict`) + the counterparty display split (`splitAddressForDisplay`, `shortAddress`: 8 + 4 of the whole 0zk string, or 0x + 4 + 4) + `extractAddress` (the one valid address inside pasted text / a payment URI). | Working |
 | `revert.ts` | `mapRevertToMessage(err)` for wallet + relayer errors. | Working |
 | `wagmi-adapter.ts` | `walletClientToSigner(walletClient)` — viem → ethers v6 signer. Duplicated from committer. | Working |
 | `telemetry.ts` | `track / trackTxTransition / trackError`. Console always; `trackError` also forwards the full error to Sentry via `sentry.ts::captureError` (no-op unless a DSN is configured). | Working |
@@ -22,7 +22,7 @@ The shielded-wallet and crypto folders have their own signposts with the full fi
 | `explorer.ts` | Block-explorer links — `txExplorerUrl`, `displayTxHash` (which hash a record's error UI shows), `deliveryExplorerLink` (a cross-chain tx's destination mint). Null when the chain has no explorer. | Working |
 | `indexer.ts` | Quick-sync indexer (watcher) URL resolution + a `/health` probe for the Debug page pill. The SDK makes the actual quick-sync calls. | Working |
 | `payViaLink.ts` | Builds + parses the `/pay-via-link` payment-request URL (recipient 0zk, amount, expiry, note) and the pending hand-off to the Send flow. Revocation is a dormant placeholder. | Working |
-| `yield.ts` | Pure yield maths + display: shares→USDC, APY formats, `apyExplanation`, `projectedYearlyYield`. | Working |
+| `yield.ts` | Pure yield maths + display: shares→USDC, APY formats, `formatFeePercent` (the vault fee in the How it works dialog), `projectedYearlyYield`. | Working |
 | `walletProvider.ts` | `walletProviderFromConnector` — maps a wagmi connector to the provider key `components/WalletMenu` uses for its wallet icon. | Working |
 | `wallet/` | Gasless-shield plumbing: EIP-2612 USDC permit signing (`permit.ts`), EIP-712 `ShieldIntent` / `CrossChainShieldIntent` signing + request hashing (`shield-intent.ts`), and the wrapper calldata builders the relayer submits (`gasless-shield.ts`, `gasless-cross-chain-shield.ts`). | Working |
 | `cctp.ts` | CCTP `MessageSent` decoding from hub receipts/logs (`extractCctpMessageFromReceipt`, `readCctpMessage`, `readBurnMessage`, `readCctpFromLogs`) + `messageReceivedTopic()`, the `MessageReceived` topic both cross-chain handlers' delivery scans match. No Iris API polling. | Working |

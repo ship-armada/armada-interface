@@ -152,12 +152,15 @@ describe('<ActivityReceipt>', () => {
     const withHash = { ...shieldRecord(), artifacts: { sourceTxHash: hash } } as unknown as TxRecord
     render(<ActivityReceipt record={withHash} open onClose={vi.fn()} />)
     expect(screen.getByText('0x1234...abcdef')).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: 'Copy transaction hash' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: /^Copy transaction hash / })).toBeInTheDocument()
+    const transaction = screen.getByText('Transaction')
+    const fees = screen.getByText('Fees')
+    expect(transaction.compareDocumentPosition(fees) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
   })
 
   it('has no tx hash line before there is a hash', () => {
     render(<ActivityReceipt record={shieldRecord()} open onClose={vi.fn()} />)
-    expect(screen.queryByRole('button', { name: 'Copy transaction hash' })).toBeNull()
+    expect(screen.queryByRole('button', { name: /^Copy transaction hash/ })).toBeNull()
   })
 
   it('"Shield again" closes the receipt, then hands its prefill on (8C)', async () => {

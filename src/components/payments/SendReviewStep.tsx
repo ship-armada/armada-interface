@@ -1,5 +1,5 @@
 // ABOUTME: Send/Withdraw review step — frost card with left-aligned UI title + big mono amount, shared TransferReviewSummary table, Confirm/Back CTAs.
-// ABOUTME: Delegates the summary rows (date, private account, recipient, fees, total + privacy notice) to TransferReviewSummary; keeps the sync-gate notice + submit disabling.
+// ABOUTME: Delegates the summary rows (date, shielded account, recipient, fees, total + privacy notice) to TransferReviewSummary; keeps the sync-gate notice + submit disabling.
 
 import { HighFeeNotice } from '@/components/flow/HighFeeNotice'
 import { useHighFeeAck } from '@/hooks/useHighFeeAck'
@@ -17,7 +17,7 @@ import styles from './SendReviewStep.module.css'
 export interface SendReviewStepProps {
   variant: SendFlowVariant
   recipient: string
-  /** The user's own shielded (Armada) address — rendered as the summary's "From your private account" row. */
+  /** The user's own shielded (Armada) address — rendered as the summary's "From your shielded account" row. */
   armadaAddress?: string
   amount: bigint
   /** The fee charged on top of the amount — the relayer fee (+ any protocol fee). Rendered as "—" when null. */

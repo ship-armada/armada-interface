@@ -285,7 +285,7 @@ hidden-tab grace timer) and `SendRecipientStep` (re-checking the clipboard).
 
 ## 12. Pages and routes
 
-- `/` — Dashboard: the balance spot (sign-in card → sync progress → balance card, whose action row holds Shield · Send ·
+- `/` — Dashboard: the balance spot (the locked balance card with Sign in → the balance card, its figure slot loading during the first sync, whose action row holds Shield · Send ·
   Request · Earn), and recent activity with an "All activity" panel. Every action is a **modal flow**, not a page.
 - `/debug` — developer tools (relayer / indexer health, tx and sign-in timings, notice previews, per-chain balances with
   a local faucet, contract addresses).

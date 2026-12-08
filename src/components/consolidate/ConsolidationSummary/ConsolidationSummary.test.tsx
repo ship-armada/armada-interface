@@ -31,9 +31,9 @@ describe('<ConsolidationSummary>', () => {
     expect(screen.getByText('Date and time')).toBeInTheDocument()
   })
 
-  it('explains the fee: the relayer\'s (5A)', () => {
+  it('explains the fee: the relayer\'s (5A)', async () => {
     render(<ConsolidationSummary tokenLabel="USDC" notesMerged={11} notesCreated={2} fee={40_000n} />)
     fireEvent.mouseEnter(screen.getAllByRole('button', { name: 'What is this fee?' })[0]!.parentElement as HTMLElement)
-    expect(screen.getByRole('tooltip')).toHaveTextContent('Pays the relayer')
+    expect(await screen.findByRole('tooltip')).toHaveTextContent('Pays the relayer')
   })
 })

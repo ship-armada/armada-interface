@@ -1,5 +1,5 @@
 // ABOUTME: Tests for RecoverySecretExportDialog — file mode (passphrase + download) and hex mode (reveal).
-// ABOUTME: Hook + keyManager mocked at the import boundary; URL.createObjectURL stubbed for jsdom.
+// ABOUTME: Hook + keyManager mocked at the import boundary; URL.createObjectURL and the download link's click stubbed for jsdom.
 
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { render, screen, fireEvent, waitFor } from '@testing-library/react'
@@ -64,6 +64,11 @@ describe('<RecoverySecretExportDialog> — file mode', () => {
   it('calls exportBackup with the passphrase and shows success on download', async () => {
     const createUrl = vi.spyOn(URL, 'createObjectURL').mockReturnValue('blob:fake')
     const revokeUrl = vi.spyOn(URL, 'revokeObjectURL').mockImplementation(() => {})
+    // jsdom can't follow the download link (it logs a navigation error), so record the click instead.
+    const downloads: string[] = []
+    const anchorClick = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(function (this: HTMLAnchorElement) {
+      downloads.push(this.download)
+    })
     mockExportBackup.mockResolvedValueOnce({
       format: 'armada-backup-v1',
       kdf: 'pbkdf2-sha256',
@@ -84,9 +89,11 @@ describe('<RecoverySecretExportDialog> — file mode', () => {
       expect(createUrl).toHaveBeenCalled()
       expect(screen.getByText(/Backup downloaded/)).toBeInTheDocument()
     })
+    expect(downloads).toEqual(['armada-backup.json'])
 
     createUrl.mockRestore()
     revokeUrl.mockRestore()
+    anchorClick.mockRestore()
   })
 
   it('surfaces an exportBackup error inline', async () => {

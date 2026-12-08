@@ -1,6 +1,6 @@
-// ABOUTME: Private-USDC balance card — address + animated balance + Shield/Send/Request/Earn action row + optional vault position bar.
-// ABOUTME: Ported from the armada-app design mockup (polish update). Presentational; Dashboard.tsx wires real data + actions.
-import { useEffect, useLayoutEffect, useRef, useState } from 'react'
+// ABOUTME: Private-USDC balance card — address (or, locked, Connect / Sign in + one note) + animated balance + action row + vault bar.
+// ABOUTME: While the first scan runs, the figure slot shows the loader (or the failure, with Try again) instead of a figure.
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties } from 'react'
 import {
   ArrowDownIcon,
   ArrowRightIcon,
@@ -9,6 +9,9 @@ import {
   EyeSlashIcon,
   PlusIcon,
 } from '@heroicons/react/24/outline'
+import { ExternalLink } from 'lucide-react'
+import { Button, Tooltip } from '@/design'
+import { SUPPORT_URL } from '@/config/support'
 import { BalanceActionButton } from '@/components/dashboard/BalanceActionButton'
 import {
   RollingBalanceValue,
@@ -22,8 +25,11 @@ import {
   vaultPositionExitDurationMs,
 } from './balanceRevealMotion'
 import { VaultPositionBar } from '@/components/dashboard/VaultPositionBar'
+import { useCopyToClipboard } from '@/hooks/useCopyToClipboard'
+import { useFineHover } from '@/hooks/useFineHover'
 import { useMobileLayout } from '@/hooks/useMobileLayout'
 import { formatUsdcAmount, truncateArmadaAddress } from '@/components/dashboard/dashboardFormat'
+import type { SignInNote } from '@/components/dashboard/signInNotes'
 import styles from './BalanceCard.module.css'
 
 export type BalanceCardActionLayout = 'default' | 'v2'
@@ -55,9 +61,24 @@ export interface BalanceCardProps {
   onBalanceHiddenChange?: (hidden: boolean) => void
   /** User's shielded Armada address — shown above the balance label when set. */
   armadaAddress?: string
+  /** While locked: the Connect wallet / Sign in button in the address pill's place, and one line under it (`signInNotes`). */
+  signIn?: {
+    label: string
+    /** Wagmi reconnecting or the wallet prompt open: the button waits. */
+    busy: boolean
+    onClick: () => void
+    note: SignInNote | null
+  }
   /** The balance includes a figure the chain hasn't confirmed yet (a send's change, an incoming shield — 3B): "Confirming…"
    *  beside the label until it has. */
   confirming?: boolean
+  /** The first scan is still running: the figure slot shows the loader instead of an amount. */
+  syncing?: boolean
+  /** The first scan failed: the figure slot shows the retry, in the same card. */
+  syncFailed?: boolean
+  /** A retry already failed once, so the help link is shown. */
+  syncRetried?: boolean
+  onSyncRetry?: () => void
 }
 
 function prefersReducedMotion(): boolean {
@@ -95,9 +116,16 @@ export function BalanceCard({
   balanceHidden: balanceHiddenProp,
   onBalanceHiddenChange,
   armadaAddress,
+  signIn,
   confirming = false,
+  syncing = false,
+  syncFailed = false,
+  syncRetried = false,
+  onSyncRetry,
 }: BalanceCardProps) {
   const isMobileLayout = useMobileLayout()
+  const fineHover = useFineHover()
+  const touchTip = isMobileLayout || !fineHover
   const [internalBalanceHidden, setInternalBalanceHidden] = useState(false)
   const balanceHiddenControlled = balanceHiddenProp !== undefined
   const balanceHidden = balanceHiddenControlled ? balanceHiddenProp : internalBalanceHidden
@@ -109,32 +137,40 @@ export function BalanceCard({
     }
   }
   const [peekBalance, setPeekBalance] = useState(false)
-  const [balanceIntroPlaying, setBalanceIntroPlaying] = useState(() => !prefersReducedMotion())
+  const [balanceIntroPlaying, setBalanceIntroPlaying] = useState(false)
+  const [balanceIntroArmed, setBalanceIntroArmed] = useState(false)
+  const [syncSeen, setSyncSeen] = useState(false)
   const balanceRowRef = useRef<HTMLDivElement>(null)
   const balanceValueRef = useRef<HTMLSpanElement>(null)
   const balanceValueSizerRef = useRef<HTMLSpanElement>(null)
   const [balanceFontSize, setBalanceFontSize] = useState(BALANCE_BASE_FONT_SIZE_PX)
   const [lockedWidth, setLockedWidth] = useState<number | null>(null)
   const [completedRollTrigger, setCompletedRollTrigger] = useState(0)
-  const [armadaAddressCopied, setArmadaAddressCopied] = useState(false)
-  const armadaAddressCopyTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
-
-  useEffect(() => {
-    return () => {
-      if (armadaAddressCopyTimerRef.current) clearTimeout(armadaAddressCopyTimerRef.current)
+  // In-tap copy first: some phones reject the async clipboard write, and waiting for that drops the tap's permission.
+  const { copied: armadaAddressCopied, copy: copyText } = useCopyToClipboard(2000, { inGesture: true })
+  const showSync = syncing || syncFailed
+  const [prevShowSync, setPrevShowSync] = useState(showSync)
+  const [balanceArriving, setBalanceArriving] = useState(false)
+  if (showSync && !syncSeen) setSyncSeen(true)
+  if (showSync !== prevShowSync) {
+    setPrevShowSync(showSync)
+    if (showSync) setBalanceArriving(false)
+    else if (!prefersReducedMotion()) setBalanceArriving(true)
+  }
+  // The first scan's balance arrives a render after the gate lifts, still 0 on the frame syncing ends.
+  // Wait for that amount before deciding the intro roll; a card that never scanned decides immediately.
+  if (!showSync && !balanceIntroArmed) {
+    if (balance > 0 && !prefersReducedMotion()) {
+      setBalanceIntroArmed(true)
+      setBalanceIntroPlaying(true)
+    } else if (!syncSeen) {
+      setBalanceIntroArmed(true)
     }
-  }, [])
+  }
 
-  async function copyArmadaAddress() {
+  function copyArmadaAddress() {
     if (!armadaAddress) return
-    try {
-      await navigator.clipboard.writeText(armadaAddress)
-      setArmadaAddressCopied(true)
-      if (armadaAddressCopyTimerRef.current) clearTimeout(armadaAddressCopyTimerRef.current)
-      armadaAddressCopyTimerRef.current = setTimeout(() => setArmadaAddressCopied(false), 2000)
-    } catch {
-      setArmadaAddressCopied(false)
-    }
+    void copyText(armadaAddress)
   }
 
   useEffect(() => {
@@ -346,27 +382,73 @@ export function BalanceCard({
           <div className={styles.headerBlock}>
             <div className={styles.headingStack}>
               {armadaAddress ? (
-                <button
-                  type="button"
-                  className={[
-                    'armada-text-ui-label-md',
-                    styles.armadaAddress,
-                    armadaAddressCopied && styles.armadaAddressCopied,
-                  ]
-                    .filter(Boolean)
-                    .join(' ')}
-                  onClick={() => void copyArmadaAddress()}
-                  title={armadaAddressCopied ? undefined : armadaAddress}
-                  aria-label={
-                    armadaAddressCopied
-                      ? 'Address copied'
-                      : `Copy Armada address ${truncateArmadaAddress(armadaAddress)}`
+                <Tooltip
+                  variant="centered"
+                  announce={touchTip}
+                  open={touchTip ? armadaAddressCopied : undefined}
+                  content={
+                    touchTip
+                      ? 'Shielded address copied'
+                      : 'This is your shielded address.\nClick to copy.'
                   }
                 >
-                  {armadaAddressCopied ? 'Copied' : truncateArmadaAddress(armadaAddress)}
-                </button>
+                  <button
+                    type="button"
+                    className={[
+                      'armada-text-ui-label-md',
+                      styles.armadaAddress,
+                      armadaAddressCopied && !touchTip && styles.armadaAddressCopied,
+                    ]
+                      .filter(Boolean)
+                      .join(' ')}
+                    onClick={copyArmadaAddress}
+                    aria-label={
+                      armadaAddressCopied
+                        ? touchTip
+                          ? 'Shielded address copied'
+                          : 'Address copied'
+                        : `Copy Armada address ${truncateArmadaAddress(armadaAddress)}`
+                    }
+                  >
+                    {armadaAddressCopied && !touchTip ? 'Copied' : truncateArmadaAddress(armadaAddress)}
+                  </button>
+                </Tooltip>
+              ) : signIn ? (
+                <div className={styles.signIn}>
+                  <Button
+                    variant="primary"
+                    size="sm"
+                    label={signIn.label}
+                    showIcon={false}
+                    disabled={signIn.busy}
+                    loading={signIn.busy}
+                    onClick={signIn.onClick}
+                  />
+                  {signIn.note ? (
+                    <p
+                      role={signIn.note.tone === 'error' ? 'alert' : undefined}
+                      className={[
+                        'armada-text-ui-body-sm',
+                        styles.signInNote,
+                        signIn.note.tone === 'error' && styles.signInNoteError,
+                      ]
+                        .filter(Boolean)
+                        .join(' ')}
+                    >
+                      {signIn.note.text}
+                    </p>
+                  ) : null}
+                </div>
               ) : null}
-              <div className={styles.balanceStack}>
+              <div
+                className={[styles.balanceStack, balanceArriving && styles.balanceStackEnter]
+                  .filter(Boolean)
+                  .join(' ')}
+              >
+                {showSync ? (
+                  <BalanceSyncSlot failed={syncFailed} retried={syncRetried} onRetry={onSyncRetry} />
+                ) : (
+                  <>
                 <span className={`armada-text-ui-label-md ${styles.label}`}>
                   USDC shielded balance
                   <span className={styles.confirming} role="status" aria-live="polite">
@@ -396,6 +478,8 @@ export function BalanceCard({
                     </div>
                   )}
                 </div>
+                  </>
+                )}
               </div>
             </div>
           </div>
@@ -467,5 +551,58 @@ export function BalanceCard({
         ) : null}
       </div>
     </div>
+  )
+}
+
+const SYNC_TICK_COUNT = 24
+
+function BalanceSyncSlot({
+  failed,
+  retried,
+  onRetry,
+}: {
+  failed: boolean
+  retried: boolean
+  onRetry?: () => void
+}) {
+  const ticks = useMemo(() => Array.from({ length: SYNC_TICK_COUNT }, (_, index) => index), [])
+
+  if (failed) {
+    return (
+      <div className={styles.syncFail} role="alert">
+        <p className={`armada-text-ui-body-lg ${styles.syncFailTitle}`}>Sync interrupted</p>
+        <p className={`armada-text-ui-body-sm ${styles.syncFailBody}`}>
+          Your funds are safe on chain — we just couldn’t finish loading your shielded balance here. This is usually a
+          temporary network problem.
+        </p>
+        <Button variant="primary" size="md" label="Try again" showIcon={false} onClick={onRetry} />
+        {retried ? (
+          <div className={styles.syncHelp}>
+            <p className={`armada-text-ui-body-sm ${styles.syncFailBody}`}>
+              Still not loading? Check your connection, or try again in a few minutes.
+            </p>
+            <a className={styles.syncHelpLink} href={SUPPORT_URL} target="_blank" rel="noopener noreferrer">
+              Get help on Discord
+              <ExternalLink size={14} aria-hidden />
+            </a>
+          </div>
+        ) : null}
+      </div>
+    )
+  }
+
+  return (
+    <>
+      <span className={`armada-text-ui-label-md ${styles.label} ${styles.syncLabel}`} role="status" aria-live="polite">
+        Loading shielded balance
+      </span>
+      <div className={styles.syncLoader} aria-hidden="true">
+        <span className={styles.syncRing}>
+          {ticks.map((index) => (
+            <span key={index} className={styles.syncTick} style={{ '--i': index } as CSSProperties} />
+          ))}
+        </span>
+      </div>
+    </>
   )
 }

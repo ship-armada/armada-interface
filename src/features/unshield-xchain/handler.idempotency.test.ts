@@ -27,7 +27,6 @@ vi.mock('@/lib/cctp', async (importActual) => ({
   ...(await importActual<typeof import('@/lib/cctp')>()),
   extractCctpMessageFromReceipt: () => ({ messageHash: '0xmessagehash', nonce: '0xnonce' }),
 }))
-vi.mock('@/config/wagmi', () => ({ wagmiConfig: {} }))
 vi.mock('@/lib/shielded/pending-spend', () => ({
   markSpendPendingForRecord: vi.fn(async () => {}),
   clearSpendPendingForTx: vi.fn(async () => {}),

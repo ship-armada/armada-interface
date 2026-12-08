@@ -8,12 +8,21 @@ import { EarnModal } from './EarnModal'
 import { mergeIntentAtom, openModalAtom, repeatIntentAtom, type RepeatIntent } from '@/state/ui'
 import { txListAtom } from '@/state/tx'
 import type { TxRecord } from '@/lib/tx/types'
-import { activeShieldedWalletIdAtom, shieldedUsdcAtom, shieldedUsdcSpendableAtom, yieldSharesAtom } from '@/state/wallet'
+import { activeShieldedWalletIdAtom, shieldedUsdcAtom, shieldedUsdcSpendableAtom, shieldedWalletsAtom, yieldSharesAtom } from '@/state/wallet'
 import { feeQuoteAtom, feeQuoteFetchedAtAtom } from '@/state/fees'
 import { withTestQueryClient } from '@/test-utils/queryClient'
 import type { YieldRate } from '@/hooks/useYieldRate'
 import { F, FOLD, G } from '@/test/fixtures/txValues'
 import { headlineAmount, readFigures, summaryRow } from '@/test/summaryRows'
+
+vi.mock('wagmi', () => ({
+  useAccount: () => ({ isConnected: true, address: '0xabc' }),
+}))
+
+vi.mock('@rainbow-me/rainbowkit', async (importOriginal) => ({
+  ...await importOriginal<typeof import('@rainbow-me/rainbowkit')>(),
+  useConnectModal: () => ({ openConnectModal: vi.fn() }),
+}))
 import { acknowledgeHighFee } from '@/test/highFee'
 import { ActivityReceipt } from '@/components/dashboard/ActivityReceipt/ActivityReceipt'
 
@@ -150,6 +159,9 @@ function renderModal(opts?: { open?: 'yield-deposit' | 'yield-withdraw' | false;
   // useTx.submit() refuses to write a record without an active shielded walletId (Phase 6
   // scoping invariant). Seed a placeholder so the Confirm flow doesn't trip the guard.
   store.set(activeShieldedWalletIdAtom, 'rg-test')
+  store.set(shieldedWalletsAtom, {
+    'rg-test': { id: 'rg-test', status: 'unlocked', shieldedAddress: '0zk1test' },
+  } as never)
   store.set(feeQuoteAtom, FAKE_QUOTE)
   // staleAtom treats a quote with no fetch timestamp as stale (350e084), which would send
   // Confirm down the real refresh()/fetchFees path — unreachable in jsdom. A fresh
@@ -279,7 +291,8 @@ describe('<EarnModal>', () => {
   it('a vault deposit offers its Max from the SDK (one proof, one tree), not balance minus a fee', () => {
     hoistedCheck.result = { ...hoistedCheck.defaults(), maxInput: 5_832_098n }
     renderModal({ open: 'yield-deposit', shielded: 10_000_000n })
-    fireEvent.click(screen.getByRole('button', { name: /Max/ }))
+    fireEvent.click(screen.getByRole('button', { name: /choose a portion/ }))
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Maximum' }))
     expect(screen.getByLabelText('Shielded vault deposit amount')).toHaveValue('5.832098')
   })
 
@@ -385,10 +398,10 @@ describe('<EarnModal>', () => {
         })
         await waitFor(() => expect(store.get(txListAtom).some((r) => r.kind === 'yield-withdraw')).toBe(true))
         settle(store, 'yield-withdraw', { amount: G, broadcasterFeeAmount: F, amountIsEstimate: false })
-        await waitFor(() => expect(screen.getByText('Received into private balance')).toBeInTheDocument())
+        await waitFor(() => expect(screen.getByText('Received into shielded balance')).toBeInTheDocument())
         expect(headlineAmount()).toBe('9.999999')
         expect(summaryRow('Fees')).toBe('1.000003 USDC')
-        expect(summaryRow('Received into private balance')).toBe('8.999996 USDC')
+        expect(summaryRow('Received into shielded balance')).toBe('8.999996 USDC')
       } finally {
         hoistedFees.quote.fees.crossContract = original
       }
@@ -406,7 +419,8 @@ describe('<EarnModal>', () => {
       hoistedCheck.result = { ...hoistedCheck.defaults(), fee: 0n, maxInput: MAX_SHARES }
       const store = renderModal({ open: 'yield-withdraw', shielded: 20_000_000n })
       act(() => store.set(yieldSharesAtom, 20n * 10n ** 18n))
-      fireEvent.click(screen.getByRole('button', { name: /Max/ }))
+      fireEvent.click(screen.getByRole('button', { name: /choose a portion/ }))
+      fireEvent.click(screen.getByRole('menuitem', { name: 'Maximum' }))
       expect(screen.getByLabelText('Shielded vault withdrawal amount')).toHaveValue('10.000009')
       fireEvent.click(screen.getByRole('button', { name: /Review/ }))
       await act(async () => {
@@ -433,7 +447,7 @@ describe('<EarnModal>', () => {
     })
   })
 
-  it('a vault withdrawal\'s fee breakdown: the net received, no "Total deducted" — the fee comes from the proceeds (YD-12, YD-13)', () => {
+  it('a vault withdrawal\'s fee breakdown: the net received, no "Total deducted" — the fee comes from the proceeds (YD-12, YD-13)', async () => {
     hoistedRate.rate = { rate: 1_000_000n, apyBps: 500, fetchedAt: 0 } as unknown as YieldRate
     const original = hoistedFees.quote.fees.crossContract
     hoistedFees.quote.fees.crossContract = String(F)
@@ -442,8 +456,8 @@ describe('<EarnModal>', () => {
       act(() => store.set(yieldSharesAtom, 20n * 10n ** 18n))
       fireEvent.change(screen.getByLabelText('Shielded vault withdrawal amount'), { target: { value: '10' } })
       fireEvent.focus(screen.getByRole('button', { name: 'Fee breakdown' }))
-      const tooltip = screen.getByRole('tooltip')
-      expect(tooltip).toHaveTextContent("You'll receive into private balance: 8.999997 USDC")
+      const tooltip = await screen.findByRole('tooltip')
+      expect(tooltip).toHaveTextContent("You'll receive into shielded balance: 8.999997 USDC")
       expect(tooltip).not.toHaveTextContent('Total deducted')
       expect(tooltip).toHaveTextContent('comes out of the redeemed proceeds')
     } finally {
@@ -504,7 +518,7 @@ describe('<EarnModal>', () => {
       expect(screen.getByText('Estimating fees…')).toBeInTheDocument()
       fireEvent.click(screen.getByRole('button', { name: /Review/ }))
       expect(summaryRow('Fees')).toBe('—')
-      expect(summaryRow("You'll receive into private balance")).toBe('—')
+      expect(summaryRow("You'll receive into shielded balance")).toBe('—')
       expect(screen.getByText('Getting the relayer fee…')).toBeInTheDocument()
       expect(screen.getByRole('button', { name: /^Confirm/ })).toBeDisabled()
     }))
@@ -551,11 +565,11 @@ describe('<EarnModal>', () => {
         act(() => store.set(yieldSharesAtom, 20n * 10n ** 18n))
         fireEvent.change(screen.getByLabelText('Shielded vault withdrawal amount'), { target: { value: '10' } })
         fireEvent.click(screen.getByRole('button', { name: /Review/ }))
-        const review = readFigures({ fees: 'Fees', net: "You'll receive into private balance" })
+        const review = readFigures({ fees: 'Fees', net: "You'll receive into shielded balance" })
         await act(async () => {
           fireEvent.click(screen.getByRole('button', { name: /^Confirm/ }))
         })
-        const { confirm, receipt } = await settleAndRead(store, 'yield-withdraw', { fees: 'Fees', net: 'Received into private balance' })
+        const { confirm, receipt } = await settleAndRead(store, 'yield-withdraw', { fees: 'Fees', net: 'Received into shielded balance' })
         expect(review).toEqual({ headline: '10', fees: '1.000003 USDC', net: '8.999997 USDC' })
         expect(confirm).toEqual(review)
         expect(receipt).toEqual(review)

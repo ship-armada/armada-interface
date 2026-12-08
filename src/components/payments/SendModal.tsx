@@ -16,6 +16,8 @@ import {
 } from '@/state/wallet'
 import { useTx } from '@/hooks/useTx'
 import { useMergeNotes } from '@/hooks/useMergeNotes'
+import { useContinueWithWallet } from '@/hooks/useOpenActionModal'
+import { useAmountEntryMode } from '@/hooks/useAmountEntryMode'
 import { useSpendCheck } from '@/hooks/useSpendCheck'
 import type { BlockedSpend } from '@/lib/shielded/merge-intent'
 import { useRecentRecipients, useSendCountTo } from '@/hooks/useRecentRecipients'
@@ -89,7 +91,7 @@ export function SendModal() {
   const variant: SendFlowVariant = 'send'
 
   // The user's own shielded (Armada) address — rendered as the review/complete summary's
-  // "From your private account" row. Optional; the row is omitted when locked/absent.
+  // "From your shielded account" row. Optional; the row is omitted when locked/absent.
   const shieldedWallet = useAtomValue(shieldedWalletAtom)
 
   // Form state
@@ -104,6 +106,7 @@ export function SendModal() {
 
   // Flow state
   const [step, setStep] = useState<LocalStep>('recipient')
+  const continueToReview = useContinueWithWallet(() => setStep('review'), isOpen)
   const [errorAtStep, setErrorAtStep] = useState<FlowVisibleStep | undefined>(undefined)
   const [submitError, setSubmitError] = useState<string | null>(null)
   const [submittedKind, setSubmittedKind] = useState<SubmittedKind | null>(null)
@@ -116,7 +119,7 @@ export function SendModal() {
   // Review (recipient + amount are both known) rather than flashing the Recipient step. This runs
   // during render (React's "adjust state on an incoming change" pattern) so FlowShell's stepKey is
   // already 'review' on the first paint — no ModalStepSwitch transition. The atom + pending carrier
-  // are consumed in an effect below. Amount-less links land on the amount step instead.
+  // are consumed in an effect below. Amount-less links (and any link while locked) land on the amount step instead.
   const [wasOpen, setWasOpen] = useState(false)
   if (isOpen !== wasOpen) {
     setWasOpen(isOpen)
@@ -124,7 +127,8 @@ export function SendModal() {
       setRecipient(paymentIntent.recipient)
       if (paymentIntent.amount) {
         setAmountStr(paymentIntent.amount)
-        setStep('review')
+        // Locked (Send opened before sign-in): the amount step, whose Review signs in first and then continues.
+        setStep(shieldedWallet.status === 'unlocked' ? 'review' : 'input')
       } else {
         setStep('input')
       }
@@ -389,6 +393,7 @@ export function SendModal() {
   // Route the close through useFlowExit so FlowShell plays its slide-down before unmounting. The
   // atom stays set (isOpen true) until the animation completes, which keeps the step content frozen.
   const { exiting, requestClose: close } = useFlowExit(() => setOpenModal(null))
+  const keypad = useAmountEntryMode() === 'keypad'
 
   async function handleSubmit() {
     if (submittingRef.current) return
@@ -495,6 +500,16 @@ export function SendModal() {
     }
   }
 
+  const keypadBack = !keypad
+    ? undefined
+    : step === 'recipient'
+      ? close
+      : step === 'input'
+        ? () => setStep('recipient')
+        : step === 'review'
+          ? () => setStep('input')
+          : undefined
+
   if (!isOpen) return null
 
   // FlowShell renders a 4-segment Steps indicator (Recipient / Amount / Review / Confirm).
@@ -532,6 +547,9 @@ export function SendModal() {
       steps={['Recipient', 'Amount', 'Review', 'Confirm']}
       currentStep={currentStep}
       status={status}
+      chrome={keypad ? 'simple' : 'default'}
+      onBack={keypadBack}
+      fill={keypad && step === 'input'}
     >
       <RelayerStatusBanner isOpen={isOpen} crossChain={computedKind === 'unshield-xchain'} />
       {step === 'recipient' && (
@@ -581,7 +599,7 @@ export function SendModal() {
             amountStr={amountStr}
             maxInput={sendMax}
             onBack={() => setStep('recipient')}
-            onContinue={() => setStep('review')}
+            onContinue={continueToReview}
             onIncompleteContinue={nudgeIncomplete}
           />
         </>
@@ -629,6 +647,7 @@ export function SendModal() {
           networkName={networkName}
           recipientWalletProvider={recipientWalletProvider}
           confirmedAt={record?.updatedAt ?? Date.now()}
+          txHash={displayTxHash(record)}
           // Hub-chain explorer link for the on-chain submission. The destination delivery for
           // xchain is a separate event tracked elsewhere; this is the source-chain action.
           explorerUrl={txExplorerUrl(record?.walletContext.sourceChainId, displayTxHash(record))}

@@ -1,5 +1,5 @@
 /* ABOUTME: DepositAmountCard — in-card header/title, chain slot, large mono amount with its preset */
-/* ABOUTME: roll, balance row + percent pills, and fee caption. Shared by the shield/send/earn steps. */
+/* ABOUTME: roll, balance row + portion menu, and fee caption. Shared by the shield/send/earn steps. */
 
 .card {
   display: flex;
@@ -65,9 +65,27 @@
   flex-direction: column;
   align-items: stretch;
   gap: var(--primitives-spacing-4);
-  /* Fill the card even though `.cardTop` aligns its children flex-start — otherwise the chain
-     picker collapses to content width. */
   width: 100%;
+}
+
+.bottomRowSplit {
+  position: relative;
+  flex-direction: row;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--primitives-spacing-3);
+}
+
+.bottomRowSplit .balanceControls {
+  width: auto;
+  flex: 0 0 auto;
+  justify-content: flex-start;
+}
+
+.chainSlotFooter {
+  width: auto;
+  min-width: 0;
+  flex: 0 1 auto;
 }
 
 .tokenGroup,
@@ -81,7 +99,7 @@
 }
 
 .balanceGroup {
-  gap: var(--primitives-spacing-2);
+  gap: var(--primitives-spacing-1);
 }
 
 .balanceControls {
@@ -91,46 +109,6 @@
   gap: var(--primitives-spacing-3);
   width: 100%;
   min-width: 0;
-}
-
-.pctPills {
-  display: flex;
-  align-items: center;
-  gap: var(--primitives-spacing-2);
-  flex-shrink: 0;
-}
-
-/* Frosted fill — mirrors IconButton's `.frostedFill` (frost-raised over the card blur). */
-.pctPill {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  height: var(--primitives-spacing-5);
-  padding: 0 var(--primitives-spacing-2);
-  border: none;
-  border-radius: calc(var(--primitives-borderRadius-full) * 1px);
-  background: var(--semantic-color-frost-raised);
-  font-family: var(--primitives-fontFamily-ui), sans-serif;
-  font-weight: var(--primitives-fontWeight-medium);
-  font-size: calc(var(--primitives-fontSize-sm) * 1px);
-  color: var(--semantic-color-text-primary);
-  cursor: pointer;
-  transition: background 0.15s ease, transform 0.1s ease;
-}
-
-@media (hover: hover) and (pointer: fine) {
-  .pctPill:hover:not(:disabled) {
-    background: var(--semantic-color-frost-hover);
-  }
-}
-
-.pctPill:active {
-  transform: translateY(1px);
-}
-
-.pctPill:focus-visible {
-  outline: 2px solid var(--semantic-color-border-focus);
-  outline-offset: 1px;
 }
 
 .tokenIconSlot {
@@ -199,6 +177,7 @@
   gap: var(--primitives-spacing-2);
   width: 100%;
   min-height: calc(var(--primitives-fontSize-4xl) * 1px);
+  padding-left: var(--primitives-spacing-1);
   cursor: text;
 }
 
@@ -210,6 +189,7 @@
   align-items: center;
   gap: var(--primitives-spacing-1);
   min-height: var(--primitives-spacing-4);
+  padding-left: var(--primitives-spacing-1);
   line-height: var(--primitives-spacing-4);
   color: var(--semantic-color-text-secondary);
 }
@@ -222,17 +202,28 @@
 .amountField {
   position: relative;
   display: inline-block;
-  /* As wide as the digits, never wider than the card. An amount longer than the card runs past its
-     right edge rather than clipping, so every digit of the amount stays visible. */
   width: max-content;
   max-width: 100%;
   vertical-align: top;
 }
 
+.amountMeasure {
+  position: absolute;
+  inset-inline-start: 0;
+  top: 0;
+  visibility: hidden;
+  white-space: nowrap;
+  pointer-events: none;
+  font-family: var(--primitives-fontFamily-mono), ui-monospace, monospace;
+  font-weight: var(--primitives-fontWeight-regular);
+  font-size: calc(var(--primitives-fontSize-4xl) * 1px);
+  letter-spacing: 0;
+}
+
 .amountDisplay,
 .amountInput {
   font-family: var(--primitives-fontFamily-mono), ui-monospace, monospace;
-  font-size: calc(var(--primitives-fontSize-4xl) * 1px);
+  font-size: calc(var(--amount-font-size, var(--primitives-fontSize-4xl)) * 1px);
   font-weight: var(--primitives-fontWeight-regular);
   line-height: calc(var(--primitives-fontSize-4xl) * 1px);
   font-variant-numeric: tabular-nums;
@@ -242,9 +233,15 @@
   display: block;
   text-align: left;
   white-space: nowrap;
-  color: color-mix(in srgb, var(--semantic-color-text-primary) 30%, transparent);
+  color: var(--semantic-color-text-primary);
+  opacity: 1;
+  transform: translateX(-0.05em);
   pointer-events: none;
   user-select: none;
+}
+
+.amountField:focus-within:not(.amountFieldHasValue) .amountDisplay {
+  opacity: 0.15;
 }
 
 /* Out of flow while the odometer is showing, so the odometer row — not the stored string — sets
@@ -256,11 +253,13 @@
 
 .amountDisplayActive {
   color: var(--semantic-color-text-primary);
+  opacity: 1;
 }
 
 /* Error state — reddens the amount numeral (overrides the active colour; must follow it). */
 .amountDisplayError {
   color: var(--semantic-color-status-error);
+  opacity: 1;
 }
 
 .amountInput {
@@ -274,13 +273,36 @@
   background: transparent;
   text-align: left;
   color: transparent;
-  caret-color: var(--semantic-color-text-primary);
+  caret-color: transparent;
   outline: none;
   box-sizing: border-box;
 }
 
-.amountFieldHasValue .amountInput {
-  caret-color: var(--semantic-color-brand-lavender);
+.amountCaret {
+  position: absolute;
+  top: 50%;
+  z-index: 1;
+  width: calc(var(--primitives-spacing-1) * 0.5);
+  height: calc(var(--amount-font-size, var(--primitives-fontSize-4xl)) * 0.74 * 1px);
+  transform: translateY(-50%);
+  background: var(--semantic-color-text-primary);
+  pointer-events: none;
+  animation: amountCaretBlink 1.06s steps(1, end) infinite;
+}
+
+.amountFieldHasValue .amountCaret {
+  background: var(--semantic-color-brand-lavender);
+}
+
+.amountCaretError {
+  background: var(--semantic-color-status-error);
+}
+
+@keyframes amountCaretBlink {
+  0%,
+  49% { opacity: 1; }
+  50%,
+  100% { opacity: 0; }
 }
 
 .amountInput:focus {
@@ -297,23 +319,31 @@
   justify-content: flex-start;
   max-width: 100%;
   font-family: var(--primitives-fontFamily-mono), ui-monospace, monospace;
-  font-size: calc(var(--primitives-fontSize-4xl) * 1px);
+  font-size: calc(var(--amount-font-size, var(--primitives-fontSize-4xl)) * 1px);
   font-weight: var(--primitives-fontWeight-regular);
   line-height: calc(var(--primitives-fontSize-4xl) * 1px);
   font-variant-numeric: tabular-nums;
   color: var(--semantic-color-text-primary);
   pointer-events: none;
   white-space: nowrap;
+  transform: translateX(-0.05em);
 }
 
-/* Rolling to the inactive 0 placeholder — the same dim colour as the static value it hands over to. */
+/* Rolling to the inactive 0 — the same 15% as the focused empty amount it hands over to. */
 .amountRollInactive {
-  color: color-mix(in srgb, var(--semantic-color-text-primary) 30%, transparent);
+  opacity: 0.15;
 }
 
 /* Error state for the roll — matches `.amountDisplayError`; must follow `.amountRollInactive`. */
 .amountRollError {
   color: var(--semantic-color-status-error);
+  opacity: 1;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .amountCaret {
+    animation: none;
+  }
 }
 
 /* Hide the input (and its caret) during the roll so only the odometer shows. The static value is
@@ -332,6 +362,157 @@
   clip: rect(0, 0, 0, 0);
   white-space: nowrap;
   border: 0;
+}
+
+.walletMark {
+  width: var(--primitives-spacing-5);
+  height: var(--primitives-spacing-5);
+  flex-shrink: 0;
+  display: inline-flex;
+}
+
+.walletMark :global(svg) {
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+
+.walletMark .markDark {
+  display: none;
+}
+
+.markLight {
+  color: var(--semantic-color-brand-ink);
+}
+
+:global([data-theme='dark']) .walletMark .markLight {
+  display: none;
+}
+
+:global([data-theme='dark']) .walletMark .markDark {
+  display: block;
+}
+
+.bottomRowSplit .walletMark,
+.bottomRowSplit .walletIcon {
+  width: var(--primitives-spacing-6);
+  height: var(--primitives-spacing-6);
+}
+
+.balanceButton {
+  display: flex;
+  align-items: center;
+  gap: var(--primitives-spacing-1);
+  flex: 0 1 auto;
+  width: max-content;
+  max-width: 100%;
+  min-width: 0;
+  margin-block: calc(var(--primitives-spacing-3) * -1);
+  padding: var(--primitives-spacing-3) var(--primitives-spacing-1);
+  border: none;
+  border-radius: calc(var(--primitives-borderRadius-sm) * 1px);
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.balanceButton:active,
+.balanceButton:focus {
+  background: transparent;
+}
+
+/* Phone amount step: no frost card. The amount sits in the free space, the balance under it, the keypad below that. */
+.keypad {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  width: 100%;
+  flex: 1;
+  min-height: 0;
+  gap: var(--primitives-spacing-4);
+  position: relative;
+  z-index: 1;
+}
+
+.keypad .cardTop {
+  flex: 1;
+  min-height: 0;
+  justify-content: center;
+  align-items: center;
+  gap: 0;
+}
+
+.keypad .amountStack {
+  align-items: center;
+  width: 100%;
+}
+
+.keypad .amountWrapper {
+  justify-content: center;
+  padding-left: 0;
+}
+
+.keypad .feeCaption {
+  width: 100%;
+  justify-content: center;
+  padding-left: 0;
+}
+
+.keypad .amountField {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+}
+
+.keypad .amountDisplay {
+  width: max-content;
+  max-width: 100%;
+  text-align: center;
+}
+
+/* The roll covers the full-width field. Keep its digits on the centered amount, and leave the
+   static value in flow so the row keeps its height while the digits spin. */
+.keypad .amountDisplayRolling {
+  position: static;
+  visibility: hidden;
+}
+
+.keypad .amountRollLayer {
+  position: absolute;
+  inset: 0;
+  width: auto;
+  max-width: none;
+  justify-content: center;
+}
+
+.keypadDock {
+  flex-shrink: 0;
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  padding: var(--primitives-spacing-4);
+  border-radius: calc(var(--semantic-borderRadius-modal) * 1px);
+  background: var(--semantic-color-frost-raised);
+  box-sizing: border-box;
+}
+
+.keypadPad {
+  width: 100%;
+  max-width: none;
+  margin-top: 0;
+  padding-block: var(--primitives-spacing-1);
+}
+
+.amountInputInert {
+  pointer-events: none;
+}
+
+.balanceButton:focus-visible {
+  outline: calc(var(--primitives-borderWidth-default) * 1px) solid var(--semantic-color-border-focus);
+  outline-offset: calc(var(--primitives-spacing-1) * 0.5);
 }
 
 .walletIcon {

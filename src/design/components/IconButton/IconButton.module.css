@@ -1,7 +1,7 @@
 /* ABOUTME: Styles for the IconButton — variant surfaces, focus ring, and disabled states. */
 /* ABOUTME: Ported from the armada-app design mockup. */
 
-/* Shared fill for round icon buttons and % pills. */
+/* Shared fill for round icon buttons — IconButton, and other controls that reuse its classes (payments/SendRecipientStep). */
 .frostedFill,
 .frosted {
   background: var(--semantic-color-frost-control);

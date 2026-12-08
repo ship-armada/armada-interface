@@ -10,12 +10,13 @@ import type { FlowFeeBreakdown } from '@/components/ui/FeeBreakdownTooltip'
 import type { DisplayFees } from '@/lib/fees/displayFees'
 import { formatUsdcPlain, overMaxAmountMessage, parseUsdcInput, usdcInputErrorMessage } from '@/lib/format'
 import { useGasBalanceWarning } from '@/hooks/useGasBalanceWarning'
+import { useAmountEntryMode } from '@/hooks/useAmountEntryMode'
 import { hasActiveAmount } from '@/utils/amountInput'
 import styles from './ShieldAmountStep.module.css'
 
 export type ShieldTab = 'shield' | 'unshield'
 
-const SHIELD_TABS = [
+export const SHIELD_TABS = [
   { id: 'shield' as const, label: 'Shield' },
   { id: 'unshield' as const, label: 'Unshield' },
 ]
@@ -34,7 +35,7 @@ interface ShieldAmountStepContentProps {
   pendingBalance?: string
   /** Shielded USDC on its way back — an in-flight spend's change or an unscanned shield (unshield only, 3B). */
   arrivingBalance?: string
-  /** Raw 6-decimal cap the amount input accepts (drives the % pills). */
+  /** Raw 6-decimal cap the amount input accepts (drives the balance portion menu). */
   maxInput: bigint
   /** Minimum valid amount (shield's relayer-fee floor); 0n for unshield. Drives the inline error. */
   minAmount: bigint
@@ -53,6 +54,10 @@ interface ShieldAmountStepContentProps {
   gasChainId: number
   /** The direct shield's estimated gas (wei) — the notice compares the balance to it; null until known (fixed floor). */
   requiredGasWei?: bigint | null
+  /** Connected wallet brand, shown beside a shield balance that comes from that wallet. */
+  walletProvider?: string
+  /** Formatted public USDC on each chain, shown in the network menu. */
+  chainBalances?: Readonly<Partial<Record<number, string>>>
   /** Ref onto the amount input so the footer's incomplete-CTA nudge can focus the field. */
   inputRef?: Ref<HTMLInputElement>
   /** One-shot shake on the amount card — the incomplete-CTA nudge (owned by the modal). */
@@ -81,10 +86,13 @@ export function ShieldAmountStepContent({
   gaslessMode = true,
   gasChainId,
   requiredGasWei = null,
+  walletProvider,
+  chainBalances,
   inputRef,
   shaking = false,
   onShakeAnimationEnd,
 }: ShieldAmountStepContentProps) {
+  const keypad = useAmountEntryMode() === 'keypad'
   const gasWarning = useGasBalanceWarning(gasChainId, requiredGasWei)
   const showGasNotice = !gaslessMode && gasWarning.show
 
@@ -106,11 +114,26 @@ export function ShieldAmountStepContent({
       : undefined)
 
   return (
-    <div className={`${styles.contentZone} ${modalStepBodyEnter}`}>
+    <div
+      className={[styles.contentZone, modalStepBodyEnter, keypad && styles.contentZoneKeypad].filter(Boolean).join(' ')}
+      {...(keypad ? { 'data-keypad-step': '' } : {})}
+    >
       <DepositAmountCard
+        keypad={keypad}
         // The chain row is the shared ChainSelect (matches the Send flow's network selector).
-        chainSlot={<ChainSelect value={chainId} onChange={onChainIdChange} label="Network" />}
+        chainSlot={
+          <ChainSelect
+            value={chainId}
+            onChange={onChainIdChange}
+            label="Network"
+            layout="inline"
+            balances={chainBalances}
+          />
+        }
+        balanceSource={isShield ? 'wallet' : 'armada'}
+        walletProvider={isShield ? walletProvider : undefined}
         header={
+          keypad ? undefined : (
           <SegmentedControl<ShieldTab>
             size="sm"
             aria-label="Shield or unshield"
@@ -118,8 +141,9 @@ export function ShieldAmountStepContent({
             onChange={onTabChange}
             options={SHIELD_TABS}
           />
+          )
         }
-        title={title}
+        title={keypad ? undefined : title}
         amount={amountStr}
         onAmountChange={onAmountChange}
         balance={balance}
@@ -171,14 +195,15 @@ export function ShieldAmountStepFooter({
   onContinue,
   onIncompleteContinue,
 }: ShieldAmountStepFooterProps) {
+  const keypad = useAmountEntryMode() === 'keypad'
   const { value: amount, error: parseError } = parseUsdcInput(amountStr)
   const tooMuch = amount > maxInput
   const tooSmall = minAmount > 0n && amount > 0n && amount <= minAmount
   const canReview = hasActiveAmount(amountStr) && !tooMuch && !tooSmall && !parseError
 
   return (
-    <div className={`${flowButtonRow.buttonRow} ${modalActionRowEnter}`}>
-      <Button variant="secondary" size="lg" label="Cancel" showIcon={false} onClick={onCancel} />
+    <div className={[flowButtonRow.buttonRow, modalActionRowEnter, keypad && flowButtonRow.buttonRowKeypad].filter(Boolean).join(' ')}>
+      {keypad ? null : <Button variant="secondary" size="lg" label="Cancel" showIcon={false} onClick={onCancel} />}
       <Button
         variant="primary"
         size="lg"

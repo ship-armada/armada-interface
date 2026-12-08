@@ -1,28 +1,81 @@
 // ABOUTME: Deposit amount card — optional in-card title, chain slot, left-aligned large mono amount, balance/fee row.
-// ABOUTME: The chain UI (when shown) is supplied by the caller via `chainSlot` (e.g. the shared ChainSelect).
+// ABOUTME: On a phone (`keypad`) the amount and fee are centered and an on-screen keypad replaces the system keyboard.
 
-import { useEffect, useId, useRef, useState, type ReactNode } from 'react'
+import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react'
 import { WalletIcon } from '@heroicons/react/24/solid'
-import { formatAmountInputDisplay, hasActiveAmount, sanitizeAmountEdit } from '@/utils/amountInput'
+import { ArmadaLogo } from '@/design'
+import {
+  applyKeypadBackspace,
+  applyKeypadDecimal,
+  applyKeypadDigit,
+  formatAmountInputDisplay,
+  hasActiveAmount,
+  sanitizeAmountEdit,
+} from '@/utils/amountInput'
+import { BalancePercentMenu } from '@/components/deposit/BalancePercentMenu/BalancePercentMenu'
+import { NumericKeypad, type NumericKeypadKey } from '@/components/deposit/NumericKeypad/NumericKeypad'
 import { AmountFieldWarning } from '@/components/ui/AmountFieldWarning'
 import { FeeBreakdownTooltip, type FlowFeeBreakdown } from '@/components/ui/FeeBreakdownTooltip'
+import { WalletProviderIcon } from '@/components/ui/WalletProviderIcon'
 import { RollingBalanceValue } from '@/components/dashboard/RollingBalanceValue'
 import { formatUsdcAmount, formatUsdcPlain } from '@/lib/format'
 import { formatNativeGasAmount, type DisplayFees } from '@/lib/fees/displayFees'
 import { incompleteCtaShakeClass } from '@/design'
 import styles from './DepositAmountCard.module.css'
 
+/** Font size, in the unitless token scale, that keeps `neededPx` inside `availablePx`. */
+function fittedAmountFontSize(neededPx: number, availablePx: number, maxPx: number): number | null {
+  if (availablePx <= 1 || neededPx <= 0 || maxPx <= 0) return null
+  if (neededPx <= availablePx) return null
+  return Math.max(1, Math.floor(((availablePx - 1) / neededPx) * maxPx))
+}
+
 function prefersReducedMotion(): boolean {
   if (typeof window === 'undefined') return false
   return window.matchMedia('(prefers-reduced-motion: reduce)').matches
 }
 
+/** Space between the caret bar and the digit stroke. The bar itself is half of spacing-1. */
+const CARET_GAP_PX = 2
+const CARET_BAR_PX = 2
+
+function caretOffset(input: HTMLInputElement): number {
+  const index = input.selectionStart ?? input.value.length
+  const before = input.value.slice(0, index)
+  const computed = getComputedStyle(input)
+  const fontSize = Number.parseFloat(computed.fontSize)
+  // Geist Mono digits leave 0.05em before the stroke. The glyphs shift back by that
+  // amount, so the caret is measured in that same shifted box.
+  const inkInset = Number.isFinite(fontSize) ? fontSize * 0.05 : 0
+  const canvas = document.createElement('canvas')
+  const context = canvas.getContext('2d')
+  if (!context) return before ? 0 : -(CARET_GAP_PX + CARET_BAR_PX)
+  context.font = `${computed.fontStyle} ${computed.fontWeight} ${computed.fontSize} ${computed.fontFamily}`
+  const origin = -inkInset
+  if (!before) {
+    const glyph = input.value.slice(index) || '0'
+    const metrics = context.measureText(glyph)
+    const inkLeft = origin - metrics.actualBoundingBoxLeft
+    return inkLeft - CARET_GAP_PX - CARET_BAR_PX
+  }
+  const metrics = context.measureText(before)
+  const inkRight = origin + metrics.actualBoundingBoxRight
+  return inkRight + CARET_GAP_PX
+}
+
 export interface DepositAmountCardProps {
   /**
-   * Chain-row content rendered above the title (e.g. the shared `ChainSelect`). Omit for flows with
+   * Network picker on the right of the bottom row, opposite the balance. Omit for flows with
    * no in-card chain row (e.g. Send/Earn, where the chain is chosen on a prior step or is fixed).
    */
   chainSlot?: ReactNode
+  /**
+   * `armada` marks private or vault funds with the Armada symbol. `wallet` uses the connected
+   * wallet's symbol, or a generic wallet icon when that wallet has none.
+   */
+  balanceSource?: 'armada' | 'wallet'
+  /** Connected wallet brand, shown beside a balance that comes from that wallet. */
+  walletProvider?: string
   /**
    * Optional node rendered at the very top of the card, above the title (e.g. the Earn flow's
    * Add/Withdraw SegmentedControl). Matches the mockup's in-card `headerSlot`.
@@ -70,12 +123,12 @@ export interface DepositAmountCardProps {
   onMax?: () => void
   /**
    * Raw 6-decimal cap the amount input accepts. When provided, the balance row renders
-   * 25% / 50% / 75% / Max percentage pills (each sets the amount to that fraction of `maxInput`);
+   * 25% / 50% / 75% / Max menu on the balance (each sets the amount to that fraction of `maxInput`);
    * when omitted the card falls back to the single `Max` button (driven by `onMax`).
    */
   maxInput?: bigint
   /**
-   * Full (pre-fee) balance the percent pills take a share of — a % of this, capped at `maxInput`.
+   * Full (pre-fee) balance the portion menu takes a share of — a % of this, capped at `maxInput`.
    * When omitted the pills fall back to a share of `maxInput` (fine where the cap equals the balance,
    * e.g. shield). Send and Earn pass it so 25/50/75 land on round balance fractions rather than
    * fractions of the fee-adjusted cap; the Unshield tab (also fee-on-top) doesn't yet — issue #154.
@@ -93,10 +146,16 @@ export interface DepositAmountCardProps {
   shaking?: boolean
   /** Clears the shake once the animation finishes; wire to `useNudgeShake().onShakeAnimationEnd`. */
   onShakeAnimationEnd?: (event: React.AnimationEvent<HTMLDivElement>) => void
+  /** Phone layout: centered amount, fee under it, balance row, and the on-screen keypad. */
+  keypad?: boolean
+  /** Sits on the right of the balance row (earn yearly yield). Omitted when a chain picker is shown. */
+  balanceAccessory?: ReactNode
 }
 
 export function DepositAmountCard({
   chainSlot,
+  balanceSource = 'wallet',
+  walletProvider,
   header,
   title,
   amount,
@@ -118,9 +177,26 @@ export function DepositAmountCard({
   inputRef,
   shaking = false,
   onShakeAnimationEnd,
+  keypad = false,
+  balanceAccessory,
 }: DepositAmountCardProps) {
   const amountInputId = useId()
   const amountErrorId = useId()
+  const [amountFocused, setAmountFocused] = useState(false)
+  const [caretLeft, setCaretLeft] = useState(0)
+
+  // The flow dialog focuses itself on open, after this card's effects. Focus the amount on the
+  // next turn so Shield, Send, and Earn show the field active.
+  useEffect(() => {
+    if (keypad) return
+    if (!inputRef || typeof inputRef === 'function') return
+    const id = window.setTimeout(() => {
+      const input = inputRef.current
+      input?.focus({ preventScroll: true })
+      if (input && document.activeElement === input) setAmountFocused(true)
+    }, 0)
+    return () => window.clearTimeout(id)
+  }, [inputRef, keypad])
 
   // Odometer roll for preset/Max taps (mockup): the amount digit-spins from the old value to the new
   // one. A preset handler records where we're rolling *from*; the effect below detects the resulting
@@ -155,6 +231,20 @@ export function DepositAmountCard({
     // eslint-disable-next-line react-hooks/exhaustive-deps -- roll is keyed off the amount change only.
   }, [amount])
 
+  function handleKeypadKey(key: NumericKeypadKey) {
+    clearAmountRoll()
+    pendingRollFromRef.current = null
+    if (key === 'backspace') {
+      onAmountChange(applyKeypadBackspace(amount))
+      return
+    }
+    if (key === '.') {
+      onAmountChange(applyKeypadDecimal(amount))
+      return
+    }
+    onAmountChange(applyKeypadDigit(amount, key))
+  }
+
   function handleAmountInput(raw: string) {
     clearAmountRoll()
     pendingRollFromRef.current = null
@@ -173,7 +263,7 @@ export function DepositAmountCard({
     onAmountChange(nextAmount)
   }
 
-  // Percentage pills set the amount to a share of the full balance (mockup parity), capped at the
+  // The portion menu's 25 / 50 / 75% set the amount to a share of the full balance (mockup parity), capped at the
   // fee-aware `maxInput`. When `balanceRaw` isn't supplied (e.g. shield, where the cap equals the
   // balance) they fall back to a share of the cap. Integer bigint math keeps full 6-decimal precision.
   function applyPercent(percent: bigint) {
@@ -199,14 +289,66 @@ export function DepositAmountCard({
   // Thousand-grouped for display only ("1,000,000"); the stored `amount` stays ungrouped and the
   // sanitizer strips the grouping commas back out on the next keystroke (mockup parity).
   const displayAmount = formatAmountInputDisplay(amount)
+  const cardRef = useRef<HTMLDivElement>(null)
+  const amountMeasureRef = useRef<HTMLSpanElement>(null)
+  const [fittedAmountFont, setFittedAmountFont] = useState<number | null>(null)
+  const amountFitText =
+    amountRoll && formatAmountInputDisplay(amountRoll.fromValue).length > (displayAmount || '0').length
+      ? formatAmountInputDisplay(amountRoll.fromValue)
+      : displayAmount || '0'
+
+  const syncCaret = useCallback(() => {
+    const input = inputRef && typeof inputRef !== 'function' ? inputRef.current : null
+    if (!input) return
+    const next = caretOffset(input)
+    setCaretLeft((current) => (Math.abs(current - next) < 0.5 ? current : next))
+  }, [inputRef])
+
+  useEffect(() => {
+    if (!amountFocused) return
+    const onSelectionChange = () => {
+      const input = inputRef && typeof inputRef !== 'function' ? inputRef.current : null
+      if (document.activeElement !== input) return
+      syncCaret()
+    }
+    document.addEventListener('selectionchange', onSelectionChange)
+    return () => document.removeEventListener('selectionchange', onSelectionChange)
+  }, [amountFocused, inputRef, syncCaret])
+
+  useLayoutEffect(() => {
+    if (!amountFocused || isAmountRolling) return
+    syncCaret()
+  }, [amountFocused, displayAmount, fittedAmountFont, isAmountRolling, syncCaret])
+
+  useLayoutEffect(() => {
+    const card = cardRef.current
+    const measure = amountMeasureRef.current
+    if (!card || !measure) return
+
+    const fit = () => {
+      // Fit inside the card's padding. The amount field shrinks to its text, so its own width
+      // would shrink the type as soon as a second digit appeared.
+      const boxStyle = getComputedStyle(card)
+      const padX = (parseFloat(boxStyle.paddingLeft) || 0) + (parseFloat(boxStyle.paddingRight) || 0)
+      const available = card.clientWidth - padX
+      const max = Number(boxStyle.getPropertyValue('--primitives-fontSize-4xl'))
+      const next = fittedAmountFontSize(measure.scrollWidth, available, max)
+      setFittedAmountFont((current) => (current === next ? current : next))
+    }
+
+    fit()
+    const observer = new ResizeObserver(fit)
+    observer.observe(card)
+    return () => observer.disconnect()
+  }, [amountFitText])
+
   // Any validation error (over-balance, below-minimum, parse, withdraw fee-shortfall) reddens the
   // amount numeral + balance row (mockup parity) alongside the above-field warning tooltip.
   const hasError = Boolean(error)
 
   // Total displayed fee (protocol + broadcaster + CCTP — except a CCTP fee taken from the amount in transit, which
-  // isn't charged on top). Rendered as the under-amount caption
-  // ("+ $X.XX FEE") once an amount is entered and the fee is non-zero — matching the mockup, which
-  // moved the fee off a bottom row and into a caption directly below the amount.
+  // isn't charged on top). Rendered under the amount once an amount is entered. A non-zero fee keeps
+  // its "incl." / "+" caption; a resolved zero reads "$0 FEE".
   const totalFeeRaw = displayFees
     ? displayFees.totalFee + (flowBreakdown?.broadcasterFee ?? 0n)
       + (flowBreakdown?.cctpFeeFromAmount ? 0n : (flowBreakdown?.cctpFee ?? 0n))
@@ -215,7 +357,8 @@ export function DepositAmountCard({
   // gas), so surface a neutral "Estimating…" caption instead of either committed segment.
   const showResolving = showActiveAmount && feeResolving
   const showUnavailable = showActiveAmount && !feeResolving && feeUnavailable
-  const showFee = showActiveAmount && !feeResolving && !feeUnavailable && displayFees !== undefined && totalFeeRaw > 0n
+  const feeKnown = showActiveAmount && !feeResolving && !feeUnavailable && displayFees !== undefined
+  const showFee = feeKnown && totalFeeRaw > 0n
   // A fee taken from the amount (a shield) or from the proceeds (a vault withdrawal) is included in the figure typed,
   // not added to it — so it reads "incl.", and "+" is left for a fee charged on top (G-7).
   const feePrefix = flowBreakdown?.feesFromAmount || flowBreakdown?.feeFromProceeds ? 'incl.' : '+'
@@ -226,26 +369,65 @@ export function DepositAmountCard({
   // only cost the caption can show.
   const nativeGas = displayFees?.nativeGas ?? null
   const showGas = showActiveAmount && !feeResolving && userPaysNativeGas && nativeGas !== null
+  // A resolved zero is "$0 FEE", with no breakdown icon. Estimating and "—" stay ahead of it, and a
+  // direct shield that only costs network gas keeps that gas line instead of a zero USDC fee.
+  const showZeroFee = feeKnown && totalFeeRaw === 0n && !showGas
+
+  const balanceMark =
+    balanceSource === 'armada' ? (
+      <span className={styles.walletMark} aria-hidden>
+        <ArmadaLogo variant="mark" markTone="white" className={styles.markLight} />
+        <ArmadaLogo variant="mark" markTone="brand" className={styles.markDark} />
+      </span>
+    ) : walletProvider ? (
+      <span className={styles.walletMark} aria-hidden>
+        <WalletProviderIcon provider={walletProvider} />
+      </span>
+    ) : (
+      <WalletIcon
+        className={[styles.walletIcon, hasError && styles.walletIconError].filter(Boolean).join(' ')}
+        aria-hidden
+      />
+    )
+
+  const balanceFigure = (
+    <>
+      {balanceMark}
+      <span className={[styles.balanceText, hasError && styles.balanceTextError].filter(Boolean).join(' ')}>
+        {balance}
+        {pendingBalance ? ` · ${pendingBalance} pending` : ''}
+        {arrivingBalance ? ` · ${arrivingBalance} arriving` : ''}
+      </span>
+    </>
+  )
 
   return (
     <div
-      className={[styles.card, shaking && incompleteCtaShakeClass].filter(Boolean).join(' ')}
+      ref={cardRef}
+      className={[keypad ? styles.keypad : styles.card, shaking && incompleteCtaShakeClass].filter(Boolean).join(' ')}
       onAnimationEnd={onShakeAnimationEnd}
     >
       <div className={styles.cardTop}>
-      {header ? <div className={styles.cardHeader}>{header}</div> : null}
-      {title ? <p className={styles.cardTitle}>{title}</p> : null}
-      {chainSlot ? <div className={styles.topRow}>{chainSlot}</div> : null}
+      {keypad || !header ? null : <div className={styles.cardHeader}>{header}</div>}
+      {keypad || !title ? null : <p className={styles.cardTitle}>{title}</p>}
 
       <div className={styles.amountStack}>
         <label className={styles.amountWrapper} htmlFor={amountInputId}>
           <span className={styles.visuallyHidden}>{amountAriaLabel}</span>
-          <AmountFieldWarning id={amountErrorId} visible={Boolean(error)} message={error ?? ''}>
           <span
+            data-amount-anchor=""
             className={[styles.amountField, showActiveAmount && styles.amountFieldHasValue]
               .filter(Boolean)
               .join(' ')}
+            style={
+              fittedAmountFont === null
+                ? undefined
+                : ({ '--amount-font-size': String(fittedAmountFont) } as CSSProperties)
+            }
           >
+            <span ref={amountMeasureRef} className={styles.amountMeasure} aria-hidden>
+              {amountFitText}
+            </span>
             <span
               className={[
                 styles.amountDisplay,
@@ -263,13 +445,13 @@ export function DepositAmountCard({
               ref={inputRef}
               id={amountInputId}
               type="text"
-              inputMode="decimal"
+              inputMode={keypad ? 'none' : 'decimal'}
               autoComplete="off"
               autoCorrect="off"
               spellCheck={false}
               data-1p-ignore
               data-lpignore="true"
-              className={[styles.amountInput, isAmountRolling && styles.amountValueHidden]
+              className={[styles.amountInput, keypad && styles.amountInputInert, isAmountRolling && styles.amountValueHidden]
                 .filter(Boolean)
                 .join(' ')}
               value={displayAmount}
@@ -277,8 +459,21 @@ export function DepositAmountCard({
               aria-label={amountAriaLabel}
               aria-invalid={Boolean(error)}
               aria-describedby={error ? amountErrorId : undefined}
-              readOnly={isAmountRolling}
+              readOnly={keypad || isAmountRolling}
+              tabIndex={keypad ? -1 : undefined}
+              onFocus={() => {
+                setAmountFocused(true)
+                syncCaret()
+              }}
+              onBlur={() => setAmountFocused(false)}
             />
+            {amountFocused && !isAmountRolling ? (
+              <span
+                className={[styles.amountCaret, hasError && styles.amountCaretError].filter(Boolean).join(' ')}
+                style={{ left: caretLeft }}
+                aria-hidden
+              />
+            ) : null}
             {isAmountRolling && amountRoll ? (
               <span
                 className={[
@@ -302,20 +497,25 @@ export function DepositAmountCard({
               </span>
             ) : null}
           </span>
-          </AmountFieldWarning>
         </label>
 
-        {/* Fee caption (mockup): "+ $X.XX FEE" ("incl. $X.XX FEE" when the fee comes out of the amount) directly
-            under the amount, plus a "+ ~X ETH gas" segment on the direct path where the user pays network
-            gas from their own wallet (the
-            two combine on a direct cross-chain shield). The line is always reserved (non-breaking
-            space when there's no fee) so the card height stays stable. The breakdown tooltip is
-            kept beside the value for the full protocol/broadcaster/gas split. */}
+        {/* Fee caption under the amount, only once an amount is entered. While the quote is in
+            flight the line says "Estimating fees…"; a quote that can't be priced says "—". A
+            resolved zero is "$0 FEE" with no info icon. A real fee keeps its figure and the
+            breakdown tooltip, and a direct shield adds "+ ~X ETH gas" when the user pays gas. */}
+        <AmountFieldWarning
+          id={amountErrorId}
+          visible={Boolean(error)}
+          message={error ?? ''}
+          placement="cover"
+        >
         <div className={`armada-text-ui-label-md ${styles.feeCaption}`} role="status">
           {showResolving ? (
             <span className={styles.feeResolving}>Estimating fees…</span>
           ) : showUnavailable ? (
             <span>{feePrefix} — FEE</span>
+          ) : showZeroFee ? (
+            <span>$0 FEE</span>
           ) : (showFee || showGas) && displayFees ? (
             <>
               {showFee ? <span>{feePrefix} ${formatUsdcAmount(totalFeeRaw)} FEE</span> : null}
@@ -331,51 +531,36 @@ export function DepositAmountCard({
             ' '
           )}
         </div>
+        </AmountFieldWarning>
       </div>
 
       </div>
 
-      <div className={styles.bottomRow}>
+      <div className={[styles.bottomRow, chainSlot && styles.bottomRowSplit].filter(Boolean).join(' ')}>
         <div className={styles.balanceControls}>
-          <div className={styles.balanceGroup}>
-            <WalletIcon
-              className={[styles.walletIcon, hasError && styles.walletIconError]
-                .filter(Boolean)
-                .join(' ')}
-              aria-hidden
-            />
-            <span
-              className={[styles.balanceText, hasError && styles.balanceTextError]
-                .filter(Boolean)
-                .join(' ')}
+          {maxInput !== undefined || onMax ? (
+            <BalancePercentMenu
+              className={styles.balanceButton}
+              label={`Balance ${balance} USDC, choose a portion`}
+              onPick={(ratio) => {
+                if (ratio === 1) handleMax()
+                else applyPercent(BigInt(Math.round(ratio * 100)))
+              }}
             >
-              {balance}
-              {pendingBalance ? ` · ${pendingBalance} pending` : ''}
-              {arrivingBalance ? ` · ${arrivingBalance} arriving` : ''}
-            </span>
-          </div>
-          {maxInput !== undefined ? (
-            <div className={styles.pctPills}>
-              <button type="button" className={styles.pctPill} onClick={() => applyPercent(25n)}>
-                25%
-              </button>
-              <button type="button" className={styles.pctPill} onClick={() => applyPercent(50n)}>
-                50%
-              </button>
-              <button type="button" className={styles.pctPill} onClick={() => applyPercent(75n)}>
-                75%
-              </button>
-              <button type="button" className={styles.pctPill} onClick={handleMax}>
-                Max
-              </button>
-            </div>
-          ) : onMax ? (
-            <button type="button" className={styles.maxBtn} onClick={handleMax}>
-              Max
-            </button>
-          ) : null}
+              {balanceFigure}
+            </BalancePercentMenu>
+          ) : (
+            <div className={styles.balanceGroup}>{balanceFigure}</div>
+          )}
+          {chainSlot ? null : balanceAccessory}
         </div>
+        {chainSlot ? <div className={styles.chainSlotFooter}>{chainSlot}</div> : null}
       </div>
+      {keypad ? (
+        <div className={styles.keypadDock}>
+          <NumericKeypad className={styles.keypadPad} fullWidth onKey={handleKeypadKey} />
+        </div>
+      ) : null}
     </div>
   )
 }

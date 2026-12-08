@@ -2,7 +2,7 @@
 // ABOUTME: ops).
 
 import { describe, it, expect } from 'vitest'
-import { kindTitle, recordTitle } from './stageCopy'
+import { inProgressActivityLabel, kindTitle, recordTitle } from './stageCopy'
 import type { TxRecord } from '@/lib/tx/types'
 
 describe('kindTitle', () => {
@@ -10,7 +10,7 @@ describe('kindTitle', () => {
     expect(kindTitle('shield')).toBe('Shield')
     expect(kindTitle('unshield-local')).toBe('Unshield')
     expect(kindTitle('unshield-xchain')).toBe('Unshield')
-    expect(kindTitle('transfer-shielded')).toBe('Private transfer')
+    expect(kindTitle('transfer-shielded')).toBe('Shielded transfer')
     expect(kindTitle('transfer-shielded-received')).toBe('Received')
     expect(kindTitle('yield-deposit')).toBe('Vault deposit')
     expect(kindTitle('yield-withdraw')).toBe('Vault withdrawal')
@@ -47,7 +47,7 @@ describe('recordTitle', () => {
     expect(recordTitle(record)).toMatch(/^Sent to 0x/)
   })
 
-  it('reads "Sent to private address" for a private (0zk) transfer', () => {
+  it('reads "Sent to shielded address" for a private (0zk) transfer', () => {
     const record: TxRecord<'transfer-shielded'> = {
       id: '01J', kind: 'transfer-shielded', executionState: 'pending', stage: 'build-proof',
       stagesCompleted: [], updatedSeq: 0, createdAt: 0, updatedAt: 0,
@@ -61,7 +61,7 @@ describe('recordTitle', () => {
       artifacts: {},
       walletContext: { evmAddress: undefined, shieldedWalletId: '', sourceChainId: 31337 },
     }
-    expect(recordTitle(record)).toBe('Sent to private address')
+    expect(recordTitle(record)).toBe('Sent to shielded address')
   })
 
   it('reads "Received payment" for an incoming private transfer', () => {
@@ -92,5 +92,22 @@ describe('recordTitle', () => {
     }
     expect(recordTitle(deposit)).toBe('Added to earn vault')
     expect(recordTitle(withdraw)).toBe('Withdrawn from earn vault')
+  })
+})
+
+describe('inProgressActivityLabel', () => {
+  it.each([
+    ['Shield from Ethereum Sepolia', 'Shielding from Ethereum Sepolia…'],
+    ['Shield', 'Shielding…'],
+    ['Sent to 0x1234...5678', 'Sending to 0x1234...5678…'],
+    ['Sent', 'Sending…'],
+    ['Unshielded to your wallet', 'Unshielding to your wallet…'],
+    ['Added to earn vault', 'Adding to earn vault…'],
+    ['Withdrawn from earn vault', 'Withdrawing from earn vault…'],
+    ['Merged 5 notes', 'Merging 5 notes…'],
+    ['Merged notes', 'Merging notes…'],
+    ['Received payment', 'Received payment…'],
+  ])('%s → %s', (completed, inProgress) => {
+    expect(inProgressActivityLabel(completed)).toBe(inProgress)
   })
 })

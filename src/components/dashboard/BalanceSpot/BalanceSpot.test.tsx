@@ -1,5 +1,5 @@
 // ABOUTME: Tests for BalanceSpot — the one card the sign-in, sync and balance faces share: the same element throughout, the
-// ABOUTME: outgoing face kept (hidden from assistive tech) while it fades on the forward steps, instant swaps otherwise, the shared mark.
+// ABOUTME: outgoing face kept (hidden from assistive tech) while it fades on the forward steps, instant swaps otherwise.
 
 import { describe, it, expect, vi, afterEach } from 'vitest'
 import { render, screen, act } from '@testing-library/react'
@@ -9,11 +9,10 @@ function face(name: BalanceSpotFace) {
   return <p>{`${name} face`}</p>
 }
 
-function renderSpot(initial: BalanceSpotFace, showMark = false) {
-  const view = render(<BalanceSpot face={initial} showMark={showMark}>{face(initial)}</BalanceSpot>)
+function renderSpot(initial: BalanceSpotFace) {
+  const view = render(<BalanceSpot face={initial}>{face(initial)}</BalanceSpot>)
   const card = view.container.firstElementChild
-  const show = (next: BalanceSpotFace, mark = showMark) =>
-    view.rerender(<BalanceSpot face={next} showMark={mark}>{face(next)}</BalanceSpot>)
+  const show = (next: BalanceSpotFace) => view.rerender(<BalanceSpot face={next}>{face(next)}</BalanceSpot>)
   return { ...view, card, show }
 }
 
@@ -68,13 +67,5 @@ describe('<BalanceSpot>', () => {
     const { show } = renderSpot('sign-in')
     show('sync')
     expect(screen.queryByText('sign-in face')).toBeNull()
-  })
-
-  it('shows the shared Armada mark only when asked (sign-in and syncing), hiding it otherwise', () => {
-    const { container, show } = renderSpot('sign-in', true)
-    const mark = container.querySelector('[data-balance-spot-mark]')
-    expect(mark).toHaveAttribute('data-shown', 'true')
-    show('balance', false)
-    expect(mark).toHaveAttribute('data-shown', 'false')
   })
 })

@@ -1,8 +1,8 @@
-// ABOUTME: Send recipient step — a frost card (title + address TextField with Clear + a paste row that
-// ABOUTME: previews a valid 0zk/0x on the clipboard + public-only chain selector + privacy badge once valid) over an always-visible Cancel / Continue action row + a recent-recipients list.
+// ABOUTME: Send/Withdraw recipient step — a frost card (title + address field that becomes a shielded/public identity once valid, with Clear + a paste row that
+// ABOUTME: previews a valid 0zk/0x on the clipboard + public-only chain selector) over an always-visible Cancel / Continue action row + a recent-recipients list.
 
-import { useEffect, useId, useRef, useState } from 'react'
-import { GlobeAltIcon, ClipboardDocumentIcon } from '@heroicons/react/24/outline'
+import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react'
+import { GlobeAltIcon, ClipboardDocumentIcon, XMarkIcon } from '@heroicons/react/24/outline'
 import {
   ArmadaLogo,
   Button,
@@ -12,11 +12,11 @@ import {
   incompleteCtaShakeClass,
 } from '@/design'
 import iconButtonStyles from '@/design/components/IconButton/IconButton.module.css'
+import fieldStyles from '@/design/components/TextField/TextField.module.css'
 import { ChainSelect } from '@/components/ui'
 import { AmountFieldWarning } from '@/components/ui/AmountFieldWarning'
 import { useNudgeShake } from '@/hooks/useNudgeShake'
 import { extractAddress, isShieldedAddress, shortAddress, validateEvmAddress } from '@/lib/address'
-import { AddressText } from '@/components/ui/AddressText'
 import { useMobileLayout } from '@/hooks/useMobileLayout'
 import { RecentAddressList } from './RecentAddressList'
 import type { RecentRecipient } from '@/lib/tx/recentRecipients'
@@ -25,6 +25,36 @@ import styles from './SendRecipientStep.module.css'
 /** Which copy the shared send/withdraw step components use: `send` in SendModal; `withdraw` for the Unshield tab's
  *  review/confirmation, ActivityReceipt's unshield-to-self receipts and SendModal's confirmation paid to your own wallet. */
 export type SendFlowVariant = 'send' | 'withdraw'
+
+/** Middle-truncate so the longest form that fits `maxWidthPx` is shown. */
+function truncateMiddleToWidth(text: string, maxWidthPx: number, font: string): string {
+  if (!text || maxWidthPx <= 0) return text
+  if (typeof document === 'undefined') return text
+  const canvas = document.createElement('canvas')
+  const ctx = canvas.getContext('2d')
+  if (!ctx) return text
+  ctx.font = font
+  if (ctx.measureText(text).width <= maxWidthPx) return text
+
+  const ellipsis = '…'
+  let lo = 3
+  let hi = text.length - 1
+  let best = `${text.slice(0, 1)}${ellipsis}${text.slice(-1)}`
+  while (lo <= hi) {
+    const mid = (lo + hi) >> 1
+    const visible = mid - ellipsis.length
+    const head = Math.ceil(visible / 2)
+    const tail = Math.floor(visible / 2)
+    const candidate = `${text.slice(0, head)}${ellipsis}${text.slice(-tail)}`
+    if (ctx.measureText(candidate).width <= maxWidthPx) {
+      best = candidate
+      lo = mid + 1
+    } else {
+      hi = mid - 1
+    }
+  }
+  return best
+}
 
 /** Returns the trimmed clipboard text if it's a valid shielded (0zk) or public (0x) address, else null. */
 function validClipboardAddress(text: string): string | null {
@@ -73,6 +103,10 @@ export function SendRecipientStep({
   // Trimmed clipboard content (null if empty / unreadable), used by the paste row. Probed on open +
   // whenever the tab regains focus (the user may copy then return).
   const [clipboardText, setClipboardText] = useState<string | null>(null)
+  const clipboardAddressRef = useRef<HTMLSpanElement>(null)
+  const addressFitRef = useRef<HTMLSpanElement>(null)
+  const [fittedClipboardAddress, setFittedClipboardAddress] = useState('')
+  const [fittedAddress, setFittedAddress] = useState(recipient)
 
   const recipientTrimmed = recipient.trim()
   const hasInput = recipientTrimmed.length > 0
@@ -108,6 +142,31 @@ export function SendRecipientStep({
       document.removeEventListener('visibilitychange', reprobe)
     }
   }, [hasInput])
+  useLayoutEffect(() => {
+    if (!clipboardAddress) {
+      setFittedClipboardAddress('')
+      return
+    }
+    const el = clipboardAddressRef.current
+    if (!el) return
+
+    function fitClipboardAddress() {
+      const node = clipboardAddressRef.current
+      if (!node || !clipboardAddress) return
+      const style = getComputedStyle(node)
+      const font = [style.fontStyle, style.fontWeight, style.fontSize, style.fontFamily]
+        .filter(Boolean)
+        .join(' ')
+      setFittedClipboardAddress(truncateMiddleToWidth(clipboardAddress, node.clientWidth, font))
+    }
+
+    fitClipboardAddress()
+    if (typeof ResizeObserver === 'undefined') return
+    const observer = new ResizeObserver(fitClipboardAddress)
+    observer.observe(el)
+    return () => observer.disconnect()
+  }, [clipboardAddress])
+
   const isPrivate = isShieldedAddress(recipientTrimmed)
   const evmValidation = validateEvmAddress(recipientTrimmed)
   // A public recipient is a valid 0x address that is NOT a shielded 0zk address.
@@ -115,6 +174,8 @@ export function SendRecipientStep({
   // Your own 0zk isn't a recipient: the note comes straight back, so the send would only pay the fee (spec PS-7).
   const recipientIsSelf = isPrivate && ownShieldedAddress !== undefined && recipientTrimmed === ownShieldedAddress
   const recipientValid = (isPrivate && !recipientIsSelf) || isPublic
+  const showIdentity = (isPrivate || isPublic) && !inputFocused
+  const identityTitle = isPrivate ? 'Shielded address' : 'Public address'
   const recipientInvalid = hasInput && !recipientValid
   // Terse single-line copy so it reads cleanly in the above-field warning tooltip (matches the
   // amount step's over-balance tooltip).
@@ -136,6 +197,41 @@ export function SendRecipientStep({
 
   const canContinue = recipientValid && !destDeploymentError
 
+  useLayoutEffect(() => {
+    if (!showIdentity) return
+    const el = addressFitRef.current
+    if (!el || !recipientTrimmed) return
+
+    function fitAddress() {
+      const node = addressFitRef.current
+      if (!node || !recipientTrimmed) return
+      const style = getComputedStyle(node)
+      const font = [style.fontStyle, style.fontWeight, style.fontSize, style.fontFamily]
+        .filter(Boolean)
+        .join(' ')
+      setFittedAddress(truncateMiddleToWidth(recipientTrimmed, node.clientWidth, font))
+    }
+
+    fitAddress()
+    if (typeof ResizeObserver === 'undefined') return
+    const observer = new ResizeObserver(fitAddress)
+    observer.observe(el)
+    return () => observer.disconnect()
+  }, [showIdentity, recipientTrimmed])
+
+  useLayoutEffect(() => {
+    if (inputFocused) inputRef.current?.focus()
+  }, [inputFocused])
+
+  function beginEdit() {
+    setInputFocused(true)
+  }
+
+  function handleClear() {
+    onRecipientChange('')
+    setInputFocused(false)
+  }
+
   return (
     <div className={styles.root}>
       <div
@@ -152,6 +248,41 @@ export function SendRecipientStep({
             visible={Boolean(recipientError)}
             message={recipientError ?? ''}
           >
+            {showIdentity ? (
+              <div className={styles.recognizedField}>
+                <span
+                  className={[styles.privacyIcon, styles.recognizedIcon, isPrivate ? styles.brandBadge : styles.privacyIconPublic].join(' ')}
+                  aria-hidden
+                >
+                  {isPrivate ? (
+                    <ArmadaLogo variant="mark" markTone="deep" className={styles.brandMark} />
+                  ) : (
+                    <GlobeAltIcon className={styles.privacyIconSvg} strokeWidth={1.75} />
+                  )}
+                </span>
+                <button
+                  type="button"
+                  className={styles.recognizedEdit}
+                  aria-label={`${identityTitle}, ${recipientTrimmed}. Edit address`}
+                  onClick={beginEdit}
+                >
+                  <span className={styles.identityLabel} role="status">
+                    {identityTitle}
+                  </span>
+                  <span ref={addressFitRef} className={`${styles.identityAddress} ${styles.recognizedAddress}`} title={recipientTrimmed}>
+                    {fittedAddress || recipientTrimmed}
+                  </span>
+                </button>
+                <button
+                  type="button"
+                  className={fieldStyles.clearButton}
+                  aria-label="Clear address"
+                  onClick={handleClear}
+                >
+                  <XMarkIcon className={fieldStyles.clearIcon} strokeWidth={2} aria-hidden />
+                </button>
+              </div>
+            ) : (
             <TextField
               ref={inputRef}
               type="text"
@@ -179,8 +310,9 @@ export function SendRecipientStep({
               aria-describedby={recipientError ? recipientErrorId : undefined}
               clearable={hasInput}
               clearAriaLabel="Clear address"
-              onClear={() => onRecipientChange('')}
+              onClear={handleClear}
             />
+            )}
           </AmountFieldWarning>
 
           {/* Empty state only: a paste row shown whenever the clipboard has content. A valid 0zk/0x is
@@ -210,7 +342,13 @@ export function SendRecipientStep({
               <span className={styles.clipboardPasteCopy}>
                 <span className={styles.clipboardPasteLabel}>Paste from clipboard</span>
                 {clipboardAddress ? (
-                  <AddressText className={styles.clipboardPasteAddress} address={clipboardAddress} />
+                  <span
+                    ref={clipboardAddressRef}
+                    className={styles.clipboardPasteAddress}
+                    title={clipboardAddress}
+                  >
+                    {fittedClipboardAddress || clipboardAddress}
+                  </span>
                 ) : (
                   <span className={styles.clipboardPasteAddressInvalid}>Not a valid address</span>
                 )}
@@ -231,28 +369,6 @@ export function SendRecipientStep({
             </div>
           ) : null}
         </div>
-
-        {/* Privacy badge reveals inside the card once the address is valid. */}
-        {recipientValid ? (
-          <div className={[styles.privacyBadge, styles.actionRowReveal].join(' ')} role="status">
-            <span
-              className={[styles.privacyIcon, isPrivate ? styles.brandBadge : styles.privacyIconPublic].join(' ')}
-              aria-hidden
-            >
-              {isPrivate ? (
-                <ArmadaLogo variant="mark" markTone="deep" className={styles.brandMark} />
-              ) : (
-                <GlobeAltIcon className={styles.privacyIconSvg} strokeWidth={1.75} />
-              )}
-            </span>
-            <div className={styles.privacyCopy}>
-              <span className={styles.privacyTitle}>{isPrivate ? 'Private address' : 'Public address'}</span>
-              <span className={styles.privacySubtitle}>
-                {isPrivate ? 'Transaction will be fully private' : "Transfer won't be fully private"}
-              </span>
-            </div>
-          </div>
-        ) : null}
       </div>
 
       {/* Always-visible action row — Continue stays disabled + labeled "Enter address" until valid. */}
@@ -267,7 +383,8 @@ export function SendRecipientStep({
           onClick={onContinue}
           onDisabledClick={() => {
             nudge()
-            inputRef.current?.focus()
+            if (showIdentity) setInputFocused(true)
+            else inputRef.current?.focus()
           }}
         />
       </div>

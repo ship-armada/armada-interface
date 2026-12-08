@@ -49,6 +49,11 @@ vi.mock('wagmi', async (importOriginal) => ({
   useAccount: () => ({ connector: { name: 'MetaMask' } }),
 }))
 
+vi.mock('@rainbow-me/rainbowkit', async (importOriginal) => ({
+  ...await importOriginal<typeof import('@rainbow-me/rainbowkit')>(),
+  useConnectModal: () => ({ openConnectModal: vi.fn() }),
+}))
+
 vi.mock('@/hooks/useDisplayFees', () => ({
   useDisplayFees: () => ({
     fees: {
@@ -172,6 +177,7 @@ function renderModal(opts?: {
   evm?: string
   intent?: { recipient: string; amount?: string }
   repeat?: RepeatIntent
+  locked?: boolean
 }) {
   const store = createStore()
   if (opts?.open) store.set(openModalAtom, opts.open)
@@ -185,6 +191,9 @@ function renderModal(opts?: {
   // useTx.submit() refuses to write a record without an active shielded walletId (Phase 6
   // scoping invariant). Seed a placeholder so the Confirm flow doesn't trip the guard.
   store.set(activeShieldedWalletIdAtom, 'rg-test')
+  store.set(shieldedWalletsAtom, {
+    'rg-test': { id: 'rg-test', status: opts?.locked ? 'locked' : 'unlocked', shieldedAddress: '0zk1test' },
+  } as never)
   store.set(feeQuoteAtom, FAKE_QUOTE)
   // staleAtom treats a quote with no fetch timestamp as stale (350e084), which would send
   // Confirm down the real refresh()/fetchFees path — unreachable in jsdom. A fresh
@@ -280,20 +289,19 @@ describe('<SendModal>', () => {
     expect(store.get(repeatIntentAtom)).toBeNull()
     // Back on the recipient step: the same address, on the same chain.
     fireEvent.click(screen.getByRole('button', { name: /Back/ }))
-    // (Shown shortened while the field isn't focused.)
-    expect((screen.getByLabelText('Recipient address') as HTMLInputElement).value).toMatch(/^0x1234.*5678$/)
+    // (Shown as its public identity, the full address in the button's name.)
+    expect(screen.getByRole('button', { name: `Public address, ${VALID_EVM}. Edit address` })).toBeInTheDocument()
     expect(screen.getByLabelText('Destination chain')).toHaveTextContent(client.name)
   })
 
-  it('lands on the amount step for an amount-less pay-via-link intent', () => {
-    renderModal({
-      open: 'payment',
-      shielded: 10_000_000n,
-      intent: { recipient: VALID_0ZK },
-    })
-    // No amount to review yet — the amount step is shown (recipient already seeded).
+  it.each([
+    ['an amount-less link (no amount to review yet)', { recipient: VALID_0ZK }, false, ''],
+    ['a link with an amount while locked (Review signs in first)', { recipient: VALID_0ZK, amount: '25' }, true, '25'],
+  ])('lands on the amount step for %s', (_name, intent, locked, amount) => {
+    renderModal({ open: 'payment', shielded: 10_000_000n, intent, locked })
+    // The recipient is already seeded, so the recipient step is skipped.
     expect(screen.queryByLabelText('Recipient address')).toBeNull()
-    expect(screen.getByLabelText('Send amount')).toBeInTheDocument()
+    expect(screen.getByLabelText('Send amount')).toHaveValue(amount)
   })
 
   it('Continue enables only once the recipient is a valid address', () => {
@@ -312,7 +320,7 @@ describe('<SendModal>', () => {
     completeRecipientStep(VALID_0ZK)
     fireEvent.change(screen.getByLabelText('Send amount'), { target: { value: '3' } })
     fireEvent.click(screen.getByRole('button', { name: /Review/ }))
-    expect(screen.getByText('Private transfer.')).toBeInTheDocument()
+    expect(screen.getByText('Shielded transfer.')).toBeInTheDocument()
     expect(screen.queryByText('Network')).toBeNull()
   })
 
@@ -416,8 +424,8 @@ describe('<SendModal>', () => {
     completeRecipientStep(VALID_0ZK)
     // On the amount step now — go Back.
     fireEvent.click(screen.getByRole('button', { name: /Back/ }))
-    // Recipient input retains the address (shown middle-truncated when blurred; full value in `title`).
-    expect(screen.getByLabelText('Recipient address')).toHaveAttribute('title', VALID_0ZK)
+    // The recipient step keeps the address, shown as its shielded identity (full address in the button's name).
+    expect(screen.getByRole('button', { name: `Shielded address, ${VALID_0ZK}. Edit address` })).toBeInTheDocument()
   })
 
   // The former `withdraw` variant (unshield to your own wallet) moved to the Shield/Unshield tabbed
@@ -506,7 +514,8 @@ describe('<SendModal>', () => {
       hoistedCheck.result = { ...hoistedCheck.defaults(), maxInput: 5_832_098n }
       renderModal({ open: 'payment', shielded: 10_000_000n })
       completeRecipientStep(VALID_EVM, '31337')
-      fireEvent.click(screen.getByRole('button', { name: /Max/ }))
+      fireEvent.click(screen.getByRole('button', { name: /choose a portion/ }))
+      fireEvent.click(screen.getByRole('menuitem', { name: 'Maximum' }))
       expect(screen.getByLabelText('Send amount')).toHaveValue('5.832098')
     })
 
@@ -658,7 +667,8 @@ describe('<SendModal>', () => {
       hoistedPlan.plan = { ...hoistedPlan.defaults(), maxInput: 9_960_000n }
       renderModal({ open: 'payment', shielded: 10_000_000n })
       completeRecipientStep(VALID_0ZK)
-      fireEvent.click(screen.getByRole('button', { name: /Max/ }))
+      fireEvent.click(screen.getByRole('button', { name: /choose a portion/ }))
+      fireEvent.click(screen.getByRole('menuitem', { name: 'Maximum' }))
       expect(screen.getByLabelText('Send amount')).toHaveValue('9.96')
     })
 

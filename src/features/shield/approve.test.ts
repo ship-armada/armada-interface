@@ -5,7 +5,6 @@ import { describe, it, expect, vi, beforeEach } from 'vitest'
 
 const wagmi = vi.hoisted(() => ({ readContract: vi.fn(), writeContract: vi.fn() }))
 vi.mock('wagmi/actions', () => wagmi)
-vi.mock('@/config/wagmi', () => ({ wagmiConfig: {} }))
 
 const waitForReceiptMock = vi.hoisted(() => vi.fn(async () => ({ status: 'success' })))
 vi.mock('@/lib/tx/receipt', async (importActual) => ({

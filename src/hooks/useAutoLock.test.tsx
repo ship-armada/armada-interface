@@ -93,7 +93,7 @@ describe('useAutoLock', () => {
     // After the timeout, lock() should have flipped the entry to 'locked'.
     expect(store.get(shieldedWalletsAtom)['rg-1']?.status).toBe('locked')
     expect(isUnlocked()).toBe(false) // the keys are wiped, not just the status flipped
-    // The sign-in card says why: "Locked after 5 minutes of inactivity."
+    // The locked balance card says why: "Locked after 5 minutes of inactivity."
     expect(store.get(lockReasonAtom)).toBe('idle')
   })
 

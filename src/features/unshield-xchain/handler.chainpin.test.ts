@@ -6,7 +6,6 @@ import { describe, it, expect, vi } from 'vitest'
 vi.mock('wagmi/actions', () => ({
   getPublicClient: vi.fn(() => null),
 }))
-vi.mock('@/config/wagmi', () => ({ wagmiConfig: {} }))
 
 // Mock the SDK builder so importing the handler doesn't transitively load the @armada/sdk prover.
 vi.mock('@/lib/shielded/unshield-xchain-sdk', () => ({

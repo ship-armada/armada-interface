@@ -4,13 +4,15 @@
 import { useEffect, useRef, useState } from 'react'
 import { useAtom, useAtomValue } from 'jotai'
 import { balanceProjectionAtom } from '@/state/balanceProjection'
+import { usdcBalancesAtom } from '@/state/wallet'
 import { openModalAtom, repeatIntentAtom } from '@/state/ui'
 import { useShieldFlow } from '@/hooks/useShieldFlow'
 import { useUnshieldFlow } from '@/hooks/useUnshieldFlow'
+import { useContinueWithWallet } from '@/hooks/useOpenActionModal'
 import { RELAYER_CHECKING_REASON } from '@/hooks/useRelayerSubmitBlock'
 import { QUOTE_PENDING_REASON } from '@/lib/tx/submitQuote'
 import { getNetworkConfig } from '@/config/network'
-import { formatUsdcPlain } from '@/lib/format'
+import { formatUsdcAmount, formatUsdcPlain } from '@/lib/format'
 import { txFiguresAs } from '@/lib/fees/txFigures'
 import { deliveryExplorerLink, displayTxHash, txExplorerUrl } from '@/lib/explorer'
 import {
@@ -21,12 +23,15 @@ import {
   type FlowStep,
 } from '@/components/flow'
 import { FlowShell } from '@/components/flow/FlowShell'
+import { SegmentedControl } from '@/components/ui'
+import { useAmountEntryMode } from '@/hooks/useAmountEntryMode'
 import { useFlowExit } from '@/components/flow/useFlowExit'
 import { useNudgeShake } from '@/hooks/useNudgeShake'
 import { RelayerStatusBanner } from '@/components/RelayerStatusBanner'
 import {
   ShieldAmountStepContent,
   ShieldAmountStepFooter,
+  SHIELD_TABS,
   type ShieldTab,
 } from './ShieldAmountStep'
 import { ShieldReviewStep } from './ShieldReviewStep'
@@ -60,7 +65,16 @@ export function ShieldModal() {
 
   const shieldFlow = useShieldFlow(isOpen)
   const unshieldFlow = useUnshieldFlow(isOpen)
+  const continueToReview = useContinueWithWallet(() => {
+    ;(tab === 'shield' ? shieldFlow : unshieldFlow).onContinueToReview()
+  }, isOpen)
   const arrivingUsdc = useAtomValue(balanceProjectionAtom).usdc
+  const usdcBalances = useAtomValue(usdcBalancesAtom)
+  const chainBalanceLabels: Record<number, string> = {}
+  for (const [id, raw] of Object.entries(usdcBalances)) {
+    if (raw === undefined) continue
+    chainBalanceLabels[Number(id)] = formatUsdcAmount(raw, { decimals: 2 })
+  }
 
   // "Shield again" / "Unshield again" from a receipt: seed the tab's chain + amount (still editable), then consume it.
   // The tab itself comes from the modal kind the receipt opened.
@@ -102,6 +116,8 @@ export function ShieldModal() {
     setTab(next)
   }
 
+  const keypad = useAmountEntryMode() === 'keypad'
+
   if (!isOpen) return null
 
   const isShield = tab === 'shield'
@@ -129,6 +145,14 @@ export function ShieldModal() {
           ? 3
           : 4
     : overlayIndicatorStep(step as FlowStep)
+  const showKeypadTabs = keypad && (step === 'input' || step === 'review' || step === 'wallet')
+  const keypadBack = !keypad
+    ? undefined
+    : step === 'input'
+      ? close
+      : step === 'review'
+        ? (isShield ? shieldFlow.onBackToInput : unshieldFlow.onBackToInput)
+        : undefined
   const status = isShield
     ? step === 'complete'
       ? 'confirmed'
@@ -147,6 +171,20 @@ export function ShieldModal() {
       steps={steps}
       currentStep={currentStep}
       status={status}
+      chrome={keypad ? 'simple' : 'default'}
+      headerCenter={
+        showKeypadTabs ? (
+          <SegmentedControl<ShieldTab>
+            size="sm"
+            aria-label="Shield or unshield"
+            value={tab}
+            onChange={handleTabChange}
+            options={SHIELD_TABS}
+          />
+        ) : undefined
+      }
+      onBack={keypadBack}
+      fill={keypad && step === 'input'}
     >
       <RelayerStatusBanner
         isOpen={isOpen}
@@ -184,6 +222,8 @@ export function ShieldModal() {
             gaslessMode={isShield ? shieldFlow.useGasless : true}
             gasChainId={isShield ? shieldFlow.fromChainId : hubChainId}
             requiredGasWei={isShield ? (shieldFlow.displayFees.nativeGas?.wei ?? null) : null}
+            walletProvider={isShield ? shieldFlow.walletProvider : undefined}
+            chainBalances={chainBalanceLabels}
             inputRef={amountInputRef}
             shaking={shaking}
             onShakeAnimationEnd={onShakeAnimationEnd}
@@ -193,7 +233,7 @@ export function ShieldModal() {
             maxInput={active.inputMax}
             minAmount={isShield ? shieldFlow.minAmount : 0n}
             onCancel={close}
-            onContinue={active.onContinueToReview}
+            onContinue={continueToReview}
             onIncompleteContinue={nudgeIncomplete}
           />
         </>
@@ -277,6 +317,7 @@ export function ShieldModal() {
           walletProvider={shieldFlow.walletProvider}
           shieldedAddress={shieldFlow.shieldedAddress}
           confirmedAt={record?.updatedAt ?? Date.now()}
+          txHash={displayTxHash(record)}
           explorerUrl={explorerUrl}
           deliveryLink={deliveryLink}
           onViewExplorer={() => {
@@ -298,6 +339,7 @@ export function ShieldModal() {
           networkName={unshieldFlow.networkName}
           recipientWalletProvider={unshieldFlow.recipientWalletProvider}
           confirmedAt={record?.updatedAt ?? Date.now()}
+          txHash={displayTxHash(record)}
           explorerUrl={explorerUrl}
           deliveryLink={deliveryLink}
           onViewExplorer={() => {

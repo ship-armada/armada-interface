@@ -1,4 +1,4 @@
-// ABOUTME: Dashboard page — the balance spot (one BalanceSpot card: sign-in face → sync face → BalanceCard) + deposit tooltip + recent
+// ABOUTME: Dashboard page — the balance spot (one BalanceSpot card: empty balance → in-card scan → BalanceCard) + deposit tooltip + recent
 // ABOUTME: activity. Presentation from the armada-app mockup; wired to real shielded balance, yield, and tx history.
 
 import { useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react'
@@ -13,9 +13,7 @@ import {
   dashboardActivityEnterDelayMs,
 } from '@/components/dashboard/BalanceCard/balanceRevealMotion'
 import { DashboardScrollTopFade } from '@/components/dashboard/DashboardScrollTopFade'
-import { FirstSignInBanner, SignInCard, lockNoteFor, payNoteFor } from '@/components/dashboard/SignInCard'
 import { BalanceSpot, type BalanceSpotFace } from '@/components/dashboard/BalanceSpot'
-import { preferencesAtom } from '@/state/preferences'
 import { RecentActivityList, ActivityAllPanel } from '@/components/dashboard/RecentActivityList'
 import { useDepositTooltipHandoff, useEarnBannerHandoff } from '@/hooks/useEarnBannerHandoff'
 import { ActivityReceipt } from '@/components/dashboard/ActivityReceipt'
@@ -24,13 +22,10 @@ import { selfSendAsMerge } from '@/lib/tx/selfSend'
 import { formatUsdcAmount } from '@/components/dashboard/dashboardFormat'
 import type { BalanceRollMode } from '@/components/dashboard/RollingBalanceValue'
 import { isInitialSyncGated } from '@/components/sync'
-import { SyncCard } from '@/components/dashboard/SyncCard'
 import { useSyncRetry } from '@/hooks/useSyncRetry'
-import { readHistoryCheckpoint } from '@/lib/shielded/history-checkpoint'
-import { readStoredWalletId, readStoredWalletIdFor } from '@/lib/shielded/wallet'
 import { useYieldRate } from '@/hooks/useYieldRate'
 import { useOpenActionModal } from '@/hooks/useOpenActionModal'
-import { apyExplanation, formatApyPercent, formatEarnApyHeadline, sharesToUsdc } from '@/lib/yield'
+import { formatApyPercent, formatEarnApyHeadline, sharesToUsdc } from '@/lib/yield'
 import { accruedVaultYieldRaw } from '@/components/dashboard/vaultEarnings'
 import { historyRecoveryAtom } from '@/state/history'
 import {
@@ -41,9 +36,17 @@ import {
   repeatIntentAtom,
   lockReasonAtom,
   paymentIntentAtom,
-  restoreEntryAtom,
   signInStatusAtom,
 } from '@/state/ui'
+import { preferencesAtom } from '@/state/preferences'
+import { readStoredWalletId, readStoredWalletIdFor } from '@/lib/shielded/wallet'
+import {
+  lockNoteFor,
+  payNoteFor,
+  signInButtonLabel,
+  signInNoteFor,
+  type SignInConnection,
+} from '@/components/dashboard/signInNotes'
 import { repeatModalFor } from '@/components/dashboard/repeatIntent'
 import { useTxInView } from '@/hooks/useTxInView'
 import {
@@ -51,7 +54,6 @@ import {
   yieldSharesAtom,
   shieldedWalletAtom,
   evmAddressAtom,
-  activeShieldedWalletIdAtom,
   syncStateAtom,
   syncRetryEpochAtom,
 } from '@/state/wallet'
@@ -91,10 +93,9 @@ export function Dashboard() {
   )
   const requestLinks = useAtomValue(requestLinksAtom)
   const evmAddress = useAtomValue(evmAddressAtom)
-  // Before sign-in: the sign-in card's inputs — wallet connection and address, the sign-in attempt, why it locked, a waiting pay link.
+  // Before sign-in: the locked card's inputs — wallet connection and address, the sign-in attempt, why it locked, a waiting pay link.
   const { status: connectionStatus, address: connectedAddress } = useAccount()
   const signInStatus = useAtomValue(signInStatusAtom)
-  const setRestoreEntry = useSetAtom(restoreEntryAtom)
   const lockReason = useAtomValue(lockReasonAtom)
   const { autoLockMinutes } = useAtomValue(preferencesAtom)
   const paymentIntent = useAtomValue(paymentIntentAtom)
@@ -102,7 +103,6 @@ export function Dashboard() {
   const syncState = useAtomValue(syncStateAtom)
   const syncRetried = useAtomValue(syncRetryEpochAtom) > 0
   const retrySync = useSyncRetry()
-  const activeWalletId = useAtomValue(activeShieldedWalletIdAtom)
 
   // Actions
   const openActionModal = useOpenActionModal()
@@ -141,7 +141,7 @@ export function Dashboard() {
   // until the user is back on the dashboard.
   const gated = isInitialSyncGated(shielded)
   // The vault position depends on yieldRate, which loads from a separate poll (useYieldRate) — later
-  // than the wallet scan the syncing card waits on. Only prime the promo-banner handoffs once BOTH the
+  // than the wallet scan the balance card's loader waits on. Only prime the promo-banner handoffs once BOTH the
   // gate has lifted and the vault data has loaded, so the established balance/vault values form the
   // baseline rather than a late 0 → real arrival that flashes a banner in and out.
   const vaultLoaded = yieldShares !== null && yieldRate !== null
@@ -186,7 +186,7 @@ export function Dashboard() {
   const lastLiveRef = useRef<number | null>(null)
   const lastVaultRef = useRef<number>(liveVault)
   // Whether the activity list takes the page-load cascade, decided once (activityFirstPaint): yes when it first shows with
-  // the balance; no when it was already on screen while syncing, or appears later — those enter immediately.
+  // the balance. It stays hidden through the scan, so that first show is the cascade; anything later enters at once.
   const activityVisibleOnPaintRef = useRef<boolean | null>(null)
   useEffect(() => {
     if (gated || openModal !== null) return
@@ -236,7 +236,6 @@ export function Dashboard() {
   // then collapses and hands off to the earn banner (and reverses on vault deposit/withdraw), rather
   // than the two banners swapping instantly. See useEarnBannerHandoff.
   const depositTooltipHandoff = useDepositTooltipHandoff(
-    walletConnected,
     hasCompletedDeposit,
     displayedBalance,
     handoffReady,
@@ -251,9 +250,9 @@ export function Dashboard() {
   const showDepositTooltip = depositTooltipHandoff.showDepositTooltip
   const depositTooltipPersistVisible = depositTooltipHandoff.depositTooltipPersistVisible
   const depositTooltipExiting = depositTooltipHandoff.depositTooltipExiting
-  // Activity shows automatically whenever there are items (the manual hide toggle was dropped in the
-  // polish redesign — the more-menu that held it is gone).
-  const showActivity = allActivityItems.length > 0
+  // Activity shows once the balance is known and there are items. History can already be in memory while
+  // the first scan is on screen; listing it then would show transactions before the balance they belong to.
+  const showActivity = !gated && allActivityItems.length > 0
   // Earn promo banner — the two banners are mutually exclusive; earn only shows once the deposit
   // tooltip is gone and the vault pays a real APY. Gated on `handoffReady` so it can't flash during
   // load: yieldRate (→ earnApyAvailable) and the deferred `displayedVault` settle on different renders,
@@ -290,7 +289,7 @@ export function Dashboard() {
       open={receiptId !== null}
       onClose={() => setReceiptId(null)}
       // "Send again" / "Shield again" / …: hand the prefill to the flow it repeats, which seeds its amount step. Not
-      // offered while the first sync runs — no flow opens until the balance is known.
+      // offered while the first sync runs, since the activity list (and so its receipts) waits for the balance.
       onRepeat={
         gated
           ? undefined
@@ -303,22 +302,40 @@ export function Dashboard() {
     </>
   )
 
-  // The balance spot is one card (BalanceSpot) from sign-in through the first sync to the balance, its face following the
-  // wallet. Locked → the sign-in face: no activity (history is encrypted until sign-in) and no banners; it signs in inline
-  // (its button connects if needed, then asks for the signature — useOpenActionModal → useSignIn) and restoring opens the
-  // restore modal. Signed in with no balance yet (11A) → the sync face: no figure (G-11) and no flows until the balance is
-  // known, while activity already shows. Then the balance face, with its intro roll — in the same card.
+  // Locked: the same balance card, empty. Once unlocked the card stays up: the figure slot holds the scan,
+  // then the amount. `activityFace` stays on the scan until the balance is known, so the list waits with it.
   const locked = shieldedWallet.status !== 'unlocked'
-  const face: BalanceSpotFace = locked ? 'sign-in' : gated ? 'sync' : 'balance'
+  const face: BalanceSpotFace = locked ? 'sign-in' : 'balance'
+  const activityFace: BalanceSpotFace = locked ? 'sign-in' : gated ? 'sync' : 'balance'
   const syncFailed = syncState.status === 'failed'
-  // The first sign-in for an address on this device double-signs (the determinism check). Before a wallet connects,
-  // judge by the device: no wallet stored here at all means the first prompt will be one of two.
+
+  // Locked: the card's Connect wallet / Sign in button (connects if needed, then asks for the signature — useOpenActionModal →
+  // useSignIn) and the one line under it. The first sign-in for an address on this device double-signs (the determinism check);
+  // before a wallet connects, judge by the device: no wallet stored here at all means the first prompt will be one of two.
+  const connection: SignInConnection =
+    connectionStatus === 'reconnecting' || connectionStatus === 'connecting'
+      ? 'reconnecting'
+      : connectionStatus === 'connected'
+        ? 'connected'
+        : 'disconnected'
   const firstTimeOnDevice =
     locked && (connectedAddress ? readStoredWalletIdFor(connectedAddress) === null : readStoredWalletId() === null)
+  const signIn = {
+    label: signInButtonLabel(connection, signInStatus.submitting),
+    busy: connection === 'reconnecting' || signInStatus.submitting,
+    onClick: () => openActionModal(),
+    note: signInNoteFor({
+      error: signInStatus.error,
+      submitting: signInStatus.submitting,
+      firstTimeOnDevice,
+      payNote: payNoteFor(paymentIntent),
+      lockNote: lockNoteFor(lockReason, autoLockMinutes),
+    }),
+  }
 
   // Page-load cascade: activity enters last, after the hero → actions → banner beats — when it first shows with the balance.
-  // Activity already on screen while syncing keeps no delay (raising it would replay its entrance); later activity enters at once.
-  activityVisibleOnPaintRef.current = activityFirstPaint(activityVisibleOnPaintRef.current, face, showActivity)
+  // Anything that appears after that first reveal enters at once.
+  activityVisibleOnPaintRef.current = activityFirstPaint(activityVisibleOnPaintRef.current, activityFace, showActivity)
   const activityEnterDelayMs = dashboardActivityEnterDelayMs(
     showDepositTooltip || showEarnBanner,
     activityVisibleOnPaintRef.current ?? false,
@@ -331,38 +348,25 @@ export function Dashboard() {
     <div className={styles.page}>
       <DashboardScrollTopFade enabled={!locked && showActivity} />
       <div className={styles.cardStack}>
-        <BalanceSpot face={face} showMark={face === 'sign-in' || (face === 'sync' && !syncFailed)}>
+        <BalanceSpot face={face}>
           {face === 'sign-in' ? (
-            <SignInCard
-              connection={
-                connectionStatus === 'reconnecting' || connectionStatus === 'connecting'
-                  ? 'reconnecting'
-                  : connectionStatus === 'connected'
-                    ? 'connected'
-                    : 'disconnected'
-              }
-              address={connectedAddress}
-              submitting={signInStatus.submitting}
-              error={signInStatus.error}
-              lockNote={lockNoteFor(lockReason, autoLockMinutes)}
-              payNote={payNoteFor(paymentIntent)}
-              onSignIn={() => openActionModal()}
-              onRestore={() => {
-                setRestoreEntry({ view: 'restore' })
-                setOpenModal('restore')
-              }}
-            />
-          ) : face === 'sync' ? (
-            <SyncCard
-              progress={syncState.progress}
-              failed={syncFailed}
-              retried={syncRetried}
-              // No history checkpoint for this wallet here yet = its first sync on this device, scanning from the start.
-              firstSync={activeWalletId !== null && readHistoryCheckpoint(activeWalletId) === null}
-              onRetry={retrySync}
+            <BalanceCard
+              balance={0}
+              balanceHidden={balanceHidden}
+              onBalanceHiddenChange={setBalanceHidden}
+              signIn={signIn}
+              onSend={() => setOpenModal('payment')}
+              onDeposit={() => setOpenModal('shield')}
+              onRequest={() => setOpenModal('request')}
+              onEarn={() => setOpenModal('yield-deposit')}
+              onVaultOpen={() => setOpenModal('yield-deposit')}
             />
           ) : (
             <BalanceCard
+              syncing={gated && !syncFailed}
+              syncFailed={syncFailed}
+              syncRetried={syncRetried}
+              onSyncRetry={retrySync}
               balance={displayedBalance}
               balanceRollTrigger={rollTrigger}
               balanceRollMode={rollMode}
@@ -375,18 +379,16 @@ export function Dashboard() {
               confirming={balanceConfirming}
               balanceHidden={balanceHidden}
               onBalanceHiddenChange={setBalanceHidden}
-              onSend={() => openActionModal('payment')}
-              onDeposit={() => openActionModal('shield')}
-              onRequest={() => openActionModal('request')}
-              onEarn={() => openActionModal('yield-deposit')}
-              onVaultOpen={() => openActionModal('yield-deposit')}
+              onSend={() => setOpenModal('payment')}
+              onDeposit={() => setOpenModal('shield')}
+              onRequest={() => setOpenModal('request')}
+              onEarn={() => setOpenModal('yield-deposit')}
+              onVaultOpen={() => setOpenModal('yield-deposit')}
             />
           )}
         </BalanceSpot>
 
-        {firstTimeOnDevice ? <FirstSignInBanner /> : null}
-
-        {face === 'balance' && showDepositTooltip ? (
+        {(face === 'sign-in' || (face === 'balance' && !gated)) && showDepositTooltip ? (
           <div
             className={[
               styles.cardStackTooltip,
@@ -399,13 +401,13 @@ export function Dashboard() {
             style={depositTooltipPersistVisible || depositTooltipExiting ? undefined : tooltipEnterStyle}
           >
             <div className={styles.cardStackTooltipInner}>
-              <DepositTooltip stretch onDeposit={() => openActionModal('shield')} />
+              <DepositTooltip stretch onDeposit={() => setOpenModal('shield')} />
             </div>
           </div>
         ) : null}
 
         <EarnBannerSlot
-          show={face === 'balance' && showEarnBanner}
+          show={face === 'balance' && !gated && showEarnBanner}
           handoffEnter={earnBannerHandoffEnter}
           persistVisible={earnBannerPersistVisible}
           tooltipEnterStyle={tooltipEnterStyle}
@@ -417,7 +419,8 @@ export function Dashboard() {
             iconTileTone="purple"
             headline={formatEarnApyHeadline(vaultApy ?? 0)}
             body="Add USDC to Armada's shielded vault and start earning now."
-            infoTooltip={apyExplanation(yieldRate?.yieldFeeBps)}
+            howItWorks
+            yieldFeeBps={yieldRate?.yieldFeeBps}
             ariaLabel={`Estimated yearly yield ~${formatApyPercent(vaultApy ?? 0)}`}
             onDeposit={() => openActionModal('yield-deposit')}
           />
@@ -494,11 +497,14 @@ function EarnBannerSlot({
 
   if (!rendered) return null
 
+  // Drop the handoff class once it finishes. Its animation keeps a max-height, which would
+  // clip the info tooltip that opens above the banner.
+  const animatingHandoff = handoffEnter && !handoffSettled
   const enterClass = exiting
     ? styles.tooltipHandoffExit
-    : handoffEnter
+    : animatingHandoff
       ? styles.tooltipHandoffEnter
-      : persistVisible
+      : persistVisible || handoffEnter
         ? styles.tooltipVisible
         : styles.tooltipEnter
 

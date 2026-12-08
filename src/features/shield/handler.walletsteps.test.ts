@@ -10,7 +10,6 @@ const wagmi = vi.hoisted(() => ({
   sendTransaction: vi.fn(async () => '0xunused'),
 }))
 vi.mock('wagmi/actions', () => wagmi)
-vi.mock('@/config/wagmi', () => ({ wagmiConfig: {} }))
 
 const ensureChainMock = vi.hoisted(() => vi.fn(async () => {}))
 vi.mock('@/lib/network-switch', () => ({ ensureChain: ensureChainMock }))

@@ -6,18 +6,19 @@ import { render, screen, fireEvent } from '@testing-library/react'
 import { FeeInfo, shieldFeeParts } from './FeeInfo'
 
 describe('<FeeInfo>', () => {
-  it('explains a single fee', () => {
+  it('explains a single fee', async () => {
     render(<FeeInfo parts={['relayer']} />)
     fireEvent.mouseEnter(screen.getByRole('button', { name: 'What is this fee?' }).parentElement as HTMLElement)
     // The row's label already names the fee, so the tooltip is just the explanation — no heading.
-    expect(screen.getByRole('tooltip').textContent).toBe('Pays the relayer that submits your transaction, network gas included.')
+    expect((await screen.findByRole('tooltip')).textContent).toBe('Pays the relayer that submits your transaction, network gas included.')
   })
 
-  it('lists the parts of a combined fee', () => {
+  it('lists the parts of a combined fee', async () => {
     render(<FeeInfo parts={['relayer', 'protocol', 'cctp']} />)
     fireEvent.mouseEnter(screen.getByRole('button', { name: 'What is this fee?' }).parentElement as HTMLElement)
-    const tooltip = screen.getByRole('tooltip')
+    const tooltip = await screen.findByRole('tooltip')
     expect(tooltip).not.toHaveTextContent('What these fees are')
+    await screen.findByRole('tooltip')
     expect(screen.getAllByRole('listitem').map((li) => li.textContent)).toEqual([
       'Relayer fee: Pays the relayer that submits your transaction, network gas included.',
       'Protocol fee: Armada’s ~0.5% shield fee.',
